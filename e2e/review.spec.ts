@@ -33,17 +33,35 @@ test("the couple reviews together, changes update the totals, and both approve",
 
   // Regular, per month.
   // Daniel: Rent 1,800 + half of Groceries 450 + 30% of Internet 99.99 = 30.00 → 2,280; 720 left.
-  await expectSummary(daniel, "regular-A", ["$3,000/mo", "$2,280/mo", "+$720/mo left"]);
+  await expectSummary(daniel, "regular-A", ["$3,000/mo", "$2,280/mo", "+$720/mo rolls over"]);
   // Maria: Electricity 150 + Groceries 450 + Fuel 200 + Internet 69.99 = 869.99; 69.99 over.
   await expectSummary(daniel, "regular-B", ["$800/mo", "$869.99/mo", "−$69.99/mo short"]);
-  await expectSummary(daniel, "regular-family", ["$3,800/mo", "$3,149.99/mo", "+$650.01/mo left"]);
+  await expectSummary(daniel, "regular-family", [
+    "$3,800/mo",
+    "$3,149.99/mo",
+    "+$650.01/mo unused",
+  ]);
   await expect(daniel.getByTestId("regular-uncovered")).toHaveText("Not covered yet$120/mo");
 
   // Roll-over: Daniel 720 × 12 = 8,640; Maria is over budget, so 0.
   await expect(daniel.getByTestId("rollover-A")).toHaveText(
     "Daniel $720/mo unused × 12 = $8,640/yr",
   );
-  await expect(daniel.getByTestId("rollover-B")).toHaveText("Maria $0/mo unused × 12 = $0/yr");
+  await expect(daniel.getByTestId("rollover-B")).toHaveText(
+    "Maria is $69.99/mo over budget, so nothing rolls over",
+  );
+
+  // The at-a-glance panel answers "what rolls over" and "what's left" directly.
+  await expect(daniel.getByTestId("glance-rollover")).toContainText("$8,640/yr");
+  await expect(daniel.getByTestId("glance-left")).toContainText("$3,138.99/yr");
+  await expect(daniel.getByTestId("glance-uncovered")).toContainText("$120/mo · $700/yr");
+  await expect(daniel.getByTestId("glance-regular-A")).toHaveText(
+    "Daniel: unused, rolls over$720/mo",
+  );
+  await expect(daniel.getByTestId("glance-regular-B")).toHaveText("Maria: over budget−$69.99/mo");
+  await expect(daniel.getByTestId("rollover-total")).toHaveText(
+    "Adds $8,640/yr to special projects",
+  );
 
   // Special, per year.
   // Daniel: 5,000 + 8,640 = 13,640 available; Repairs 3,000 + Gifts 500.51 + Kitchen 6,000
@@ -79,6 +97,9 @@ test("the couple reviews together, changes update the totals, and both approve",
   await expect(daniel.getByTestId("approval-A")).toHaveText(/^Daniel approved\b/);
   await daniel.getByRole("button", { name: "Roll-over on" }).click();
   await expect(daniel.getByRole("button", { name: "Roll-over off" })).toBeVisible();
+  await expect(daniel.getByTestId("glance-rollover")).toContainText("Unused regular budget");
+  await expect(daniel.getByTestId("glance-rollover")).toContainText("$650.01/mo");
+  await expect(daniel.getByTestId("rollover-total")).toHaveCount(0);
   // Daniel 5,000 − 9,500.51 = −4,500.51.
   await expectSummary(daniel, "special-A", ["$5,000/yr", "$9,500.51/yr", "−$4,500.51/yr short"]);
   await expect(daniel.getByTestId("approval-A")).toHaveText("Daniel hasn't approved yet");
@@ -89,7 +110,7 @@ test("the couple reviews together, changes update the totals, and both approve",
   const dining = expense(daniel, "Leisure › Dining out");
   await dining.getByRole("button", { name: "Daniel", exact: true }).click();
   await expect(expense(group(daniel, "Daniel covers"), "Leisure › Dining out")).toBeVisible();
-  await expectSummary(daniel, "regular-A", ["$3,000/mo", "$2,400/mo", "+$600/mo left"]);
+  await expectSummary(daniel, "regular-A", ["$3,000/mo", "$2,400/mo", "+$600/mo rolls over"]);
   await expect(daniel.getByTestId("rollover-A")).toHaveText(
     "Daniel $600/mo unused × 12 = $7,200/yr",
   );
@@ -141,7 +162,7 @@ test("the couple reviews together, changes update the totals, and both approve",
   await electricity.getByRole("button", { name: `Remove from ${year}` }).click();
   const removed = expense(group(maria, `Removed from ${year}`), "Utilities › Electricity");
   await expect(removed).toContainText("Reason: Solar panels");
-  await expectSummary(maria, "regular-B", ["$800/mo", "$719.99/mo", "+$80.01/mo left"]);
+  await expectSummary(maria, "regular-B", ["$800/mo", "$719.99/mo", "+$80.01/mo rolls over"]);
   await expect(maria.getByTestId("rollover-B")).toHaveText(
     "Maria $80.01/mo unused × 12 = $960.12/yr",
   );
@@ -153,7 +174,7 @@ test("the couple reviews together, changes update the totals, and both approve",
   ]);
   // Family regular 3,800 − 3,119.99 = 680.01; special 9,000 + 7,200 + 960.12 = 17,160.12,
   // − 15,201.01 = 1,959.11.
-  await expectSummary(maria, "regular-family", ["$3,800/mo", "$3,119.99/mo", "+$680.01/mo left"]);
+  await expectSummary(maria, "regular-family", ["$3,800/mo", "$3,119.99/mo", "+$680.01/mo unused"]);
   await expectSummary(maria, "special-family", [
     "$17,160.12/yr incl. $8,160.12 roll-over",
     "$15,201.01/yr",

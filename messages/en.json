@@ -505,14 +505,18 @@
       "surplus": "+{amount} left",
       "short": "−{amount} short",
       "uncovered": "Not covered yet",
-      "allCovered": "Everything in this bucket is covered."
+      "allCovered": "Everything in this bucket is covered.",
+      "rollsOver": "+{amount} rolls over",
+      "unused": "+{amount} unused",
+      "byPartner": "By partner"
     },
     "rollover": {
       "title": "Roll unused regular budget into special projects",
       "body": "Each partner's unused monthly regular budget × 12 is added to their special projects for the year.",
       "line": "{unused}/mo unused × 12 = {annual}/yr",
       "on": "Roll-over on",
-      "off": "Roll-over off"
+      "off": "Roll-over off",
+      "shortLine": "is {amount} over budget, so nothing rolls over"
     },
     "expenses": {
       "title": "Expenses",
@@ -614,7 +618,49 @@
       "approve": "Approve as {name}",
       "withdraw": "Withdraw my approval"
     },
-    "approvedLink": "See the final budget"
+    "approvedLink": "See the final budget",
+    "glance": {
+      "title": "Your budget at a glance",
+      "tiles": {
+        "rollingOver": "Rolling over to special projects",
+        "rolloverOff": "Roll-over is off",
+        "unusedRegular": "Unused regular budget",
+        "unusedRegularNote": "Stays unspent while roll-over is off",
+        "leftSpecial": "Left in special projects",
+        "notCovered": "Not covered yet",
+        "nothing": "Nothing"
+      },
+      "regular": {
+        "title": "Regular expenses",
+        "unit": "per month",
+        "committed": "Committed",
+        "covered": "Covered",
+        "unusedOf": "{name}: unused",
+        "rollsOverOf": "{name}: unused, rolls over",
+        "overOf": "{name}: over budget"
+      },
+      "rollover": {
+        "title": "Roll-over",
+        "explain": "Each partner's unused regular budget × 12 moves into their special projects.",
+        "total": "Adds {amount} to special projects",
+        "offExplain": "Unused regular budget stays unspent. Turn roll-over on to use it for special projects."
+      },
+      "special": {
+        "title": "Special projects",
+        "unit": "per year",
+        "committed": "Committed",
+        "rollover": "Roll-over",
+        "available": "Available",
+        "covered": "Covered",
+        "left": "Left",
+        "short": "Short"
+      },
+      "minus": "−{amount}",
+      "plus": "+{amount}",
+      "uncoveredNote": "{amount} not covered yet: someone still needs to take these.",
+      "leftIfCovered": "Once that's covered too, {amount} would be left.",
+      "shortIfCovered": "Once that's covered too, you'd be {amount} short."
+    }
   },
   "final": {
     "kicker": "Step 4 · Together",

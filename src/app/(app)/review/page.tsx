@@ -8,7 +8,7 @@ import { ApprovalSection } from "./ApprovalSection";
 import { AutoRefresh } from "./client-utils";
 import { CommitmentsSection } from "./CommitmentsSection";
 import { ExpensesSection } from "./ExpensesSection";
-import { RolloverSection } from "./RolloverSection";
+import { BudgetGlance } from "./BudgetGlance";
 import { Summary } from "./Summary";
 
 export default async function ReviewPage() {
@@ -55,12 +55,11 @@ export default async function ReviewPage() {
         </Card>
       )}
 
-      <Summary totals={page.totals} names={names} {...format} />
-      <RolloverSection
-        enabled={page.rolloverEnabled}
-        rollover={page.totals.rollover}
+      <BudgetGlance totals={page.totals} names={names} editable={page.editable} {...format} />
+      <Summary
+        totals={page.totals}
+        rolloverEnabled={page.rolloverEnabled}
         names={names}
-        editable={page.editable}
         {...format}
       />
       <CommitmentsSection partners={page.partners} editable={page.editable} {...format} />
