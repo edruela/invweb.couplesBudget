@@ -16,5 +16,6 @@ export default defineConfig([
     "playwright-report/**",
     "test-results/**",
     "scripts/**",
+    ".claude/**",
   ]),
 ]);
