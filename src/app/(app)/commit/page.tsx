@@ -1,12 +1,12 @@
 import { getTranslations } from "next-intl/server";
 import { StepNav } from "@/components/StepNav";
 import { getCommitmentPage } from "@/server/commitments";
-import { requireMemberUser } from "@/server/session";
+import { requireUnlockedActor } from "@/server/session";
 import { CommitForm } from "./CommitForm";
 
 export default async function CommitPage() {
-  const user = await requireMemberUser();
-  const page = await getCommitmentPage(user.id);
+  const actor = await requireUnlockedActor("/commit");
+  const page = await getCommitmentPage(actor);
   const t = await getTranslations("commit");
   const status = page.mine?.status ?? "none";
 

@@ -7,17 +7,19 @@
  * - The actors are members of other families, each in the state where the service under test would
  *   otherwise succeed: `planner` (planning, commitment submitted, board open), `reviewer` (joint
  *   review) and `solo` (owner without a partner yet, still in setup).
+ *
+ * Everything is encrypted with the families' own keys (local key provider), as in the app.
  */
 import { randomBytes } from "node:crypto";
 import { expect } from "vitest";
-import type { ServiceErrorCode } from "@/server/errors";
-import { expenseKey } from "@/domain/import";
 import { db } from "@/lib/db";
+import { newId } from "@/lib/ids";
+import { identity } from "@/server/crypto";
+import type { ServiceErrorCode } from "@/server/errors";
 import { saveCommitment } from "@/server/commitments";
-import { createFamily } from "@/server/families";
 import { confirmImport } from "@/server/imports";
 import { hashToken } from "@/server/invites";
-import { testWorld } from "./factories";
+import { insertExpenses, testWorld } from "./factories";
 import { seedReviewCase, type CaseKey } from "./review-case";
 
 export const PLANNER_CSV = [
@@ -37,7 +39,8 @@ export interface Victim {
   markers: string[];
 }
 
-export type Actor = "planner" | "reviewer" | "solo";
+/** The role a member of another family plays in an isolation case. */
+export type ActorRole = "planner" | "reviewer" | "solo";
 
 export function isolationWorld(prefix: string) {
   const world = testWorld(prefix);
@@ -45,21 +48,27 @@ export function isolationWorld(prefix: string) {
   async function victim(): Promise<Victim> {
     const couple = await world.couple("Yonder family");
     const ids = await seedReviewCase(db, couple);
-    await db.user.update({ where: { id: couple.owner }, data: { name: "Yvonne" } });
-    await db.user.update({ where: { id: couple.partner }, data: { name: "Yusuf" } });
-    const secret = await db.expense.create({
-      data: {
-        familyId: couple.familyId,
-        budgetYearId: couple.budgetYearId,
+    const names = await identity();
+    for (const [userId, name] of [
+      [couple.owner, "Yvonne"],
+      [couple.partner, "Yusuf"],
+    ] as const) {
+      await db.user.update({
+        where: { id: userId },
+        data: { nameEnc: names.encUserName(userId, name) },
+      });
+    }
+    const [secretId] = await insertExpenses(couple, [
+      {
         category: "Ysecret",
         subcategory: "Hidden",
-        lineKey: expenseKey("Ysecret", "Hidden"),
         bucket: "regular",
         amount: 123457,
         source: "manual",
         createdBy: couple.owner,
       },
-    });
+    ]);
+    const secret = { id: secretId! };
     await db.allocation.create({
       data: {
         familyId: couple.familyId,
@@ -71,10 +80,13 @@ export function isolationWorld(prefix: string) {
     });
     const inviteToken = randomBytes(32).toString("base64url");
     const inviteEmail = world.emailOf("victim-guest");
+    const inviteId = newId();
     await db.invite.create({
       data: {
+        id: inviteId,
         familyId: couple.familyId,
-        email: inviteEmail,
+        emailEnc: names.encInviteEmail(couple.familyId, inviteId, inviteEmail),
+        emailHash: names.emailHash(inviteEmail),
         tokenHash: hashToken(inviteToken),
         invitedById: couple.owner,
         expiresAt: new Date(Date.now() + 86_400_000),
@@ -83,7 +95,7 @@ export function isolationWorld(prefix: string) {
     const expenseIds = { ...ids, secret: secret.id };
     const members = await db.user.findMany({
       where: { id: { in: [couple.owner, couple.partner] } },
-      select: { email: true },
+      select: { id: true, nameEnc: true, emailEnc: true },
     });
     return {
       ...couple,
@@ -94,7 +106,7 @@ export function isolationWorld(prefix: string) {
         couple.budgetYearId,
         couple.owner,
         couple.partner,
-        ...members.map((m) => m.email),
+        ...members.map((m) => names.user(m).email),
         ...Object.values(expenseIds),
         inviteToken,
         inviteEmail,
@@ -107,11 +119,11 @@ export function isolationWorld(prefix: string) {
   }
 
   /** One user per actor role; each is the owner (partner A) of their own family. */
-  async function actors(): Promise<Record<Actor, string>> {
+  async function actors(): Promise<Record<ActorRole, string>> {
     const planner = await world.couple("Planner family");
-    await confirmImport(planner.owner, { fileName: "plan.csv", text: PLANNER_CSV });
+    await confirmImport(world.as(planner.owner), { fileName: "plan.csv", text: PLANNER_CSV });
     for (const userId of [planner.owner, planner.partner]) {
-      await saveCommitment(userId, {
+      await saveCommitment(world.as(userId), {
         regularMonthly: "3000",
         specialAnnual: "5000",
         intent: "submit",
@@ -122,12 +134,7 @@ export function isolationWorld(prefix: string) {
     await seedReviewCase(db, reviewer);
 
     const solo = await world.newUser("solo");
-    await createFamily(solo, {
-      familyName: "Solo family",
-      yourName: "Sol",
-      currency: "USD",
-      year: 2027,
-    });
+    await world.family(solo, { familyName: "Solo family", yourName: "Sol" });
     return { planner: planner.owner, reviewer: reviewer.owner, solo };
   }
 
@@ -149,6 +156,7 @@ export async function snapshotFamily(familyId: string) {
     }),
     memberships,
     invites: await db.invite.findMany(scope),
+    keyWraps: await db.familyKeyWrap.findMany(scope),
     budgetYears: await db.budgetYear.findMany(scope),
     commitments: await db.commitment.findMany(scope),
     boardSubmissions: await db.boardSubmission.findMany(scope),

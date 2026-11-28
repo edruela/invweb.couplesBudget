@@ -4,9 +4,9 @@ import { jsonRoute } from "@/server/http";
 
 /** Submits the partner's board. When both have submitted, the joint review starts. */
 export async function POST() {
-  return jsonRoute(async (userId) => {
-    await submitBoard(userId);
+  return jsonRoute(async (actor) => {
+    await submitBoard(actor);
     revalidatePath("/", "layout");
-    return getBoard(userId);
+    return getBoard(actor);
   });
 }

@@ -3,13 +3,13 @@ import { Avatar, Card } from "@/components/ui";
 import { UPCOMING_LOCALES, SUPPORTED_LOCALES } from "@/i18n/config";
 import { currencyOptions } from "@/server/currency";
 import { getFamilySettings } from "@/server/families";
-import { requireMemberUser } from "@/server/session";
+import { requireUnlockedActor } from "@/server/session";
 import { InviteSection } from "./InviteSection";
 import { SettingsForm } from "./SettingsForm";
 
 export default async function SettingsPage() {
-  const user = await requireMemberUser();
-  const settings = await getFamilySettings(user.id);
+  const actor = await requireUnlockedActor("/settings");
+  const settings = await getFamilySettings(actor);
   const t = await getTranslations("settings");
   const tc = await getTranslations("common");
   const format = await getFormatter();

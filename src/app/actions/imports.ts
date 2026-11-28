@@ -8,7 +8,7 @@ import {
   type ImportPreview,
   type ImportResult,
 } from "@/server/imports";
-import { requireSessionUser } from "@/server/session";
+import { requireSignedInActor } from "@/server/session";
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: ServiceErrorCode | "unexpected" };
 
@@ -26,16 +26,16 @@ export async function previewImportAction(input: {
   fileName: string;
   text: string;
 }): Promise<Result<ImportPreview>> {
-  const user = await requireSessionUser();
-  return run(() => previewImport(user.id, input));
+  const actor = await requireSignedInActor();
+  return run(() => previewImport(actor, input));
 }
 
 export async function confirmImportAction(input: {
   fileName: string;
   text: string;
 }): Promise<Result<ImportResult>> {
-  const user = await requireSessionUser();
-  const result = await run(() => confirmImport(user.id, input));
+  const actor = await requireSignedInActor();
+  const result = await run(() => confirmImport(actor, input));
   if (result.ok) revalidatePath("/", "layout");
   return result;
 }

@@ -39,7 +39,11 @@
     "expense_not_active": "Restore this expense first, then you can change it.",
     "expense_exists": "There's already an expense with this category and subcategory. Find it in the list, or restore it if it was removed.",
     "partner_missing": "Both partners need to be in the family for the joint review.",
-    "budget_not_approved": "The budget isn't approved yet. It can be exported or reopened once you've both approved it."
+    "budget_not_approved": "The budget isn't approved yet. It can be exported or reopened once you've both approved it.",
+    "family_locked": "Your family's budget is locked on this device. Unlock it with your passkey to continue.",
+    "wrong_passphrase": "That family passphrase isn't right. Check it with your partner and try again.",
+    "unlock_locked": "Too many wrong passphrases. For your family's safety, please wait 15 minutes and try again.",
+    "passphrase_too_weak": "Choose a family passphrase of at least 12 characters that isn't one character repeated."
   },
   "signIn": {
     "title": "Sign in to Couples Budget",

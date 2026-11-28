@@ -8,14 +8,17 @@
  *
  * Adding an action: add a row to ACTION_CASES. The "covers every export" test fails until you do.
  */
+import { randomBytes } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { db } from "@/lib/db";
+import { identity, storeSessionUnlock, UNLOCK_COOKIE } from "@/server/crypto";
+import { TEST_PASSPHRASE } from "@/test/factories";
 import {
   expectNoLeak,
   isolationWorld,
   PLANNER_CSV,
   snapshotFamily,
-  type Actor,
+  type ActorRole,
   type Victim,
 } from "@/test/isolation-world";
 
@@ -32,7 +35,17 @@ vi.mock("next/navigation", () => ({
   },
 }));
 vi.mock("next/cache", () => ({ revalidatePath: () => {} }));
-vi.mock("next/headers", () => ({ headers: async () => new Headers() }));
+// The request cookies: the Auth.js session token and the cb_unlock cookie.
+const cookieJar = new Map<string, string>();
+vi.mock("next/headers", () => ({
+  headers: async () => new Headers(),
+  cookies: async () => ({
+    get: (name: string) =>
+      cookieJar.has(name) ? { name, value: cookieJar.get(name)! } : undefined,
+    set: (name: string, value: string) => cookieJar.set(name, value),
+    delete: (name: string) => cookieJar.delete(name),
+  }),
+}));
 vi.mock("next-intl/server", () => ({
   getTranslations: async () => (key: string) => key,
 }));
@@ -73,7 +86,9 @@ interface ActionCase {
   name: string;
   call: (y: Victim) => Promise<unknown>;
   outsider?: Expect;
-  member: { as: Actor; expect: Expect };
+  member: { as: ActorRole; expect: Expect };
+  /** As that member with a session that isn't unlocked. Defaults to `{ error: "family_locked" }`. */
+  locked?: Expect;
 }
 
 const idle = { status: "idle" } as const;
@@ -91,10 +106,19 @@ const ACTION_CASES: ActionCase[] = [
     call: (y) =>
       familyActions.createFamilyAction(
         idle,
-        form({ familyName: "Mine", yourName: "Me", currency: "USD", year: "2027", ...fid(y) }),
+        form({
+          familyName: "Mine",
+          yourName: "Me",
+          currency: "USD",
+          year: "2027",
+          passphrase: TEST_PASSPHRASE,
+          passphraseConfirm: TEST_PASSPHRASE,
+          ...fid(y),
+        }),
       ),
     outsider: { redirect: "/dashboard" },
     member: { as: "planner", expect: { error: "already_in_family" } },
+    locked: { error: "already_in_family" },
   },
   {
     name: "family.updateSettingsAction",
@@ -119,9 +143,13 @@ const ACTION_CASES: ActionCase[] = [
   {
     name: "family.acceptInviteAction",
     call: (y) =>
-      familyActions.acceptInviteAction(idle, form({ token: y.inviteToken, yourName: "Eve" })),
+      familyActions.acceptInviteAction(
+        idle,
+        form({ token: y.inviteToken, yourName: "Eve", passphrase: TEST_PASSPHRASE }),
+      ),
     outsider: { error: "invite_wrong_email" },
     member: { as: "planner", expect: { error: "invite_wrong_email" } },
+    locked: { error: "invite_wrong_email" },
   },
   {
     name: "imports.previewImportAction",
@@ -219,16 +247,42 @@ const ACTION_CASES: ActionCase[] = [
 
 const world = isolationWorld("actions");
 let y: Victim;
-let actors: Record<Actor, string>;
+let actors: Record<ActorRole, string>;
 let before: Awaited<ReturnType<typeof snapshotFamily>>;
 
-async function signInAs(userId: string | null) {
+/**
+ * Signs in with a real database session. Unless `unlocked` is false, the session is unlocked
+ * with the user's family key the way the passkey flow does it (Session.unlockWrapped + the
+ * cb_unlock cookie), so the actions read the key through the real session helper.
+ */
+async function signInAs(userId: string | null, options: { unlocked?: boolean } = {}) {
+  cookieJar.clear();
   if (!userId) {
     signedIn = null;
     return;
   }
-  const user = await db.user.findUniqueOrThrow({ where: { id: userId } });
+  const row = await db.user.findUniqueOrThrow({
+    where: { id: userId },
+    select: { id: true, nameEnc: true, emailEnc: true },
+  });
+  const user = (await identity()).user(row);
   signedIn = { id: user.id, email: user.email };
+
+  const sessionToken = `test-${randomBytes(16).toString("hex")}`;
+  await db.session.create({
+    data: { sessionToken, userId, expires: new Date(Date.now() + 3_600_000) },
+  });
+  cookieJar.set("authjs.session-token", sessionToken);
+  const { familyKey } = world.as(userId);
+  const membership = await db.membership.findUnique({ where: { userId } });
+  if (options.unlocked !== false && familyKey && membership) {
+    const unlock = await storeSessionUnlock({
+      sessionToken,
+      familyId: membership.familyId,
+      familyKey,
+    });
+    cookieJar.set(UNLOCK_COOKIE, unlock);
+  }
 }
 
 beforeAll(async () => {
@@ -300,6 +354,17 @@ describe("a signed-in user without a family", () => {
     const expected = c.outsider ?? { error: "not_member" };
     it(`${c.name}: ${JSON.stringify(expected)}`, async () => {
       await signInAs(await world.stranger());
+      await expectAction(() => c.call(y), expected);
+      expect(await snapshotFamily(y.familyId)).toEqual(before);
+    });
+  }
+});
+
+describe("a member of another family whose session isn't unlocked", () => {
+  for (const c of ACTION_CASES) {
+    const expected = c.locked ?? { error: "family_locked" };
+    it(`${c.name} (as ${c.member.as}, locked): ${JSON.stringify(expected)}`, async () => {
+      await signInAs(actors[c.member.as], { unlocked: false });
       await expectAction(() => c.call(y), expected);
       expect(await snapshotFamily(y.familyId)).toEqual(before);
     });

@@ -4,13 +4,15 @@ import { getTranslations } from "next-intl/server";
 import { Logo } from "@/components/Logo";
 import { SignOutButton } from "@/components/SignOutButton";
 import { getShellInfo } from "@/server/families";
-import { requireSessionUser } from "@/server/session";
+import { requireUnlockedActor } from "@/server/session";
 import { MainNav } from "./MainNav";
 
-/** App shell for family members. Anyone without a family is sent to onboarding. */
+/** App shell for family members with an unlocked session. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  const user = await requireSessionUser();
-  const shell = await getShellInfo(user.id);
+  // Signed in, in a family and unlocked on this device; otherwise sign-in, onboarding or unlock.
+  const actor = await requireUnlockedActor();
+  const { user } = actor;
+  const shell = await getShellInfo(actor);
   if (!shell) redirect("/onboarding");
   const t = await getTranslations();
 

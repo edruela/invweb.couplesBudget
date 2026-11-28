@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { testWorld } from "@/test/factories";
+import { expenseBySubcategory, insertExpenses, readExpenses, testWorld } from "@/test/factories";
+import { decryptFileName } from "./records";
 import { ServiceError } from "./errors";
 import { confirmImport, previewImport } from "./imports";
 
@@ -28,7 +29,10 @@ const file = (text: string, fileName = "export.csv") => ({ fileName, text });
 describe("importing the fixture", () => {
   it("previews 25 expenses with the bucket totals, grouped by category", async () => {
     const { owner } = await world.couple();
-    const preview = await previewImport(owner, file(fixture, "budget-import-template.csv"));
+    const preview = await previewImport(
+      world.as(owner),
+      file(fixture, "budget-import-template.csv"),
+    );
     expect(preview).toMatchObject({
       fileProblems: [],
       ready: 25,
@@ -55,8 +59,12 @@ describe("importing the fixture", () => {
   });
 
   it("saves 25 expenses and an import batch, and moves the year to planning", async () => {
-    const { partner, familyId, budgetYearId } = await world.couple();
-    const result = await confirmImport(partner, file(fixture, "C:\\exports\\finance-2027.csv"));
+    const couple = await world.couple();
+    const { partner, familyId, budgetYearId } = couple;
+    const result = await confirmImport(
+      world.as(partner),
+      file(fixture, "C:\\exports\\finance-2027.csv"),
+    );
     expect(result).toEqual({
       imported: 25,
       added: 25,
@@ -67,7 +75,7 @@ describe("importing the fixture", () => {
       specialAnnual: 1990000,
     });
 
-    const expenses = await db.expense.findMany({ where: { budgetYearId } });
+    const expenses = await readExpenses(couple);
     expect(expenses).toHaveLength(25);
     expect(expenses.every((e) => e.familyId === familyId && e.source === "import")).toBe(true);
     const sum = (bucket: string) =>
@@ -76,12 +84,8 @@ describe("importing the fixture", () => {
     expect(sum("special")).toBe(1990000);
 
     const batch = await db.importBatch.findFirstOrThrow({ where: { budgetYearId } });
-    expect(batch).toMatchObject({
-      fileName: "finance-2027.csv",
-      uploadedBy: partner,
-      importedRows: 25,
-      skippedRows: 0,
-    });
+    expect(batch).toMatchObject({ uploadedBy: partner, importedRows: 25, skippedRows: 0 });
+    expect(decryptFileName(couple.crypto, batch)).toBe("finance-2027.csv");
     expect((await db.budgetYear.findUniqueOrThrow({ where: { id: budgetYearId } })).status).toBe(
       "planning",
     );
@@ -92,7 +96,7 @@ describe("a file with a bad row", () => {
   it("imports the other rows and lists the bad one with its line number", async () => {
     const { owner, budgetYearId } = await world.couple();
     const text = `${header}\nFood,Groceries,regular,920,860\nLeisure,Concerts,occasional,600,\nPets,Pet care,regular,95,85\n`;
-    const preview = await previewImport(owner, file(text));
+    const preview = await previewImport(world.as(owner), file(text));
     expect(preview.ready).toBe(2);
     expect(preview.skipped).toEqual([
       expect.objectContaining({
@@ -100,53 +104,50 @@ describe("a file with a bad row", () => {
         problems: [{ code: "unknown_bucket", value: "occasional" }],
       }),
     ]);
-    const result = await confirmImport(owner, file(text));
+    const result = await confirmImport(world.as(owner), file(text));
     expect(result).toMatchObject({ imported: 2, skipped: 1 });
     expect(await db.expense.count({ where: { budgetYearId } })).toBe(2);
   });
 
   it("rejects a file without the required columns", async () => {
     const { owner } = await world.couple();
-    const preview = await previewImport(owner, file("name,value\nx,1\n"));
+    const preview = await previewImport(world.as(owner), file("name,value\nx,1\n"));
     expect(preview.fileProblems).toEqual([
       { code: "missing_columns", columns: ["category", "subcategory", "bucket", "amount"] },
     ]);
-    await expectError(confirmImport(owner, file("name,value\nx,1\n")), "invalid_input");
+    await expectError(confirmImport(world.as(owner), file("name,value\nx,1\n")), "invalid_input");
   });
 });
 
 describe("uploading a corrected file", () => {
   it("updates matches and keeps their allocation, adds new rows, flags missing ones, and never touches manual expenses", async () => {
-    const { owner, partner, familyId, budgetYearId } = await world.couple();
+    const couple = await world.couple();
+    const { owner, partner, familyId, budgetYearId } = couple;
     await confirmImport(
-      owner,
+      world.as(owner),
       file(
         `${header}\nFood,Groceries,regular,920,\nFood,Dining out,regular,310,\nHome,Kitchen,special,500,\n`,
       ),
     );
-    const groceries = await db.expense.findFirstOrThrow({
-      where: { budgetYearId, subcategory: "Groceries" },
-    });
+    const groceries = await expenseBySubcategory(couple, "Groceries");
     await db.allocation.create({
       data: { familyId, budgetYearId, expenseId: groceries.id, ownerUserId: partner },
     });
     // A manual expense that a later file happens to repeat.
-    const manual = await db.expense.create({
-      data: {
-        familyId,
-        budgetYearId,
+    const [manualId] = await insertExpenses(couple, [
+      {
         category: "Home",
         subcategory: "Garden",
-        lineKey: "home\u001fgarden",
         bucket: "special",
         amount: 120000,
         source: "manual",
         createdBy: partner,
       },
-    });
+    ]);
+    const manual = await db.expense.findUniqueOrThrow({ where: { id: manualId } });
 
     const corrected = `${header}\nfood,groceries,regular,"$1,000",920\nHome,Kitchen,special,500,\nTravel,Summer holiday,special,6500,\nHome,Garden,special,1,\n`;
-    const preview = await previewImport(partner, file(corrected));
+    const preview = await previewImport(world.as(partner), file(corrected));
     expect(preview.merge).toMatchObject({
       isFirstImport: false,
       added: 1,
@@ -158,25 +159,27 @@ describe("uploading a corrected file", () => {
       expect.objectContaining({ line: 5, problems: [{ code: "matches_manual_expense" }] }),
     ]);
 
-    const result = await confirmImport(partner, file(corrected));
+    const result = await confirmImport(world.as(partner), file(corrected));
     expect(result).toMatchObject({ imported: 3, added: 1, updated: 1, missing: 1, skipped: 1 });
 
-    const after = await db.expense.findUniqueOrThrow({
-      where: { id: groceries.id },
-      include: { allocation: true },
+    const after = await expenseBySubcategory(couple, "groceries");
+    expect(after).toMatchObject({
+      id: groceries.id,
+      category: "food",
+      amount: 100000,
+      previousAmount: 92000,
+      state: "active",
     });
-    expect(after).toMatchObject({ amount: 100000, previousAmount: 92000, state: "active" });
-    expect(after.allocation?.ownerUserId).toBe(partner);
+    const allocation = await db.allocation.findUnique({ where: { expenseId: groceries.id } });
+    expect(allocation?.ownerUserId).toBe(partner);
 
-    const dining = await db.expense.findFirstOrThrow({
-      where: { budgetYearId, subcategory: "Dining out" },
-    });
+    const dining = await expenseBySubcategory(couple, "Dining out");
     expect(dining.state).toBe("missing_from_import");
     expect(await db.expense.findUniqueOrThrow({ where: { id: manual.id } })).toEqual(manual);
     expect(await db.expense.count({ where: { budgetYearId } })).toBe(5);
 
     // Dining out comes back when a later file has it again.
-    await confirmImport(owner, file(`${corrected}Food,Dining out,regular,310,\n`));
+    await confirmImport(world.as(owner), file(`${corrected}Food,Dining out,regular,310,\n`));
     expect((await db.expense.findUniqueOrThrow({ where: { id: dining.id } })).state).toBe("active");
   });
 });
@@ -185,14 +188,14 @@ describe("who can import, and when", () => {
   it("refuses people outside the family", async () => {
     await world.couple();
     const outsider = await world.newUser("outsider");
-    await expectError(previewImport(outsider, file(fixture)), "not_member");
-    await expectError(confirmImport(outsider, file(fixture)), "not_member");
+    await expectError(previewImport(world.as(outsider), file(fixture)), "not_member");
+    await expectError(confirmImport(world.as(outsider), file(fixture)), "not_member");
   });
 
   it("only writes to the importer's own family", async () => {
     const first = await world.couple("First");
     const second = await world.couple("Second");
-    await confirmImport(second.owner, file(fixture));
+    await confirmImport(world.as(second.owner), file(fixture));
     expect(await db.expense.count({ where: { familyId: first.familyId } })).toBe(0);
     expect(await db.expense.count({ where: { familyId: second.familyId } })).toBe(25);
   });
@@ -201,15 +204,15 @@ describe("who can import, and when", () => {
     const { owner, budgetYearId } = await world.couple();
     for (const status of ["review", "approved"] as const) {
       await db.budgetYear.update({ where: { id: budgetYearId }, data: { status } });
-      await expectError(previewImport(owner, file(fixture)), "import_closed");
-      await expectError(confirmImport(owner, file(fixture)), "import_closed");
+      await expectError(previewImport(world.as(owner), file(fixture)), "import_closed");
+      await expectError(confirmImport(world.as(owner), file(fixture)), "import_closed");
     }
   });
 
   it("rejects oversized files", async () => {
     const { owner } = await world.couple();
     await expectError(
-      previewImport(owner, file(`${header}\n${"x".repeat(600 * 1024)}`)),
+      previewImport(world.as(owner), file(`${header}\n${"x".repeat(600 * 1024)}`)),
       "invalid_input",
     );
   });

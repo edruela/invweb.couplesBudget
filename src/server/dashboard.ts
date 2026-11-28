@@ -9,6 +9,9 @@ import {
   type Step,
 } from "@/domain/progress";
 import { db } from "@/lib/db";
+import { familyCrypto, type Actor } from "./crypto";
+import { displayName, familyMembers } from "./members";
+import { decryptCommitment, decryptFileName } from "./records";
 import { requireFamilyContext } from "./tenant";
 
 export interface DashboardPartner {
@@ -40,20 +43,19 @@ export interface Dashboard {
 /**
  * Everything the dashboard shows. Privacy: before the joint review the other partner's
  * commitment amounts are never read from the database, so they can't leak into the response.
+ * Totals are summed here: the amounts are encrypted, so the database can't add them up.
  */
-export async function getDashboard(userId: string): Promise<Dashboard> {
+export async function getDashboard(actor: Actor): Promise<Dashboard> {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
-  const family = await db.family.findUniqueOrThrow({
-    where: { id: ctx.familyId },
-    select: {
-      name: true,
-      currency: true,
-      language: true,
-      memberships: {
-        select: { slot: true, user: { select: { id: true, name: true, email: true } } },
-      },
-    },
-  });
+  const crypto = familyCrypto(actor, ctx);
+  const [family, members] = await Promise.all([
+    db.family.findUniqueOrThrow({
+      where: { id: ctx.familyId },
+      select: { nameEnc: true, currency: true, language: true },
+    }),
+    familyMembers(ctx.familyId),
+  ]);
   const year = await db.budgetYear.findFirst({
     where: { familyId: ctx.familyId },
     orderBy: { year: "desc" },
@@ -64,19 +66,16 @@ export async function getDashboard(userId: string): Promise<Dashboard> {
   const shared = status === "review" || status === "approved";
   const yearScope = { familyId: ctx.familyId, budgetYearId: year?.id ?? "" };
 
-  const [commitments, myCommitment, submissions, approvals, allocations, buckets, lastImport] = year
+  const [commitments, amountRows, submissions, approvals, allocations, expenses, lastImport] = year
     ? await Promise.all([
         db.commitment.findMany({
           where: yearScope,
-          select: {
-            userId: true,
-            status: true,
-            ...(shared ? { regularMonthly: true, specialAnnual: true } : {}),
-          },
+          select: { userId: true, status: true },
         }),
-        db.commitment.findFirst({
-          where: { ...yearScope, userId },
-          select: { regularMonthly: true, specialAnnual: true },
+        // Before the review only the signed-in partner's amounts are read.
+        db.commitment.findMany({
+          where: shared ? yearScope : { ...yearScope, userId },
+          select: { id: true, userId: true, regularMonthlyEnc: true, specialAnnualEnc: true },
         }),
         db.boardSubmission.findMany({ where: yearScope, select: { userId: true } }),
         db.approval.findMany({ where: yearScope, select: { userId: true } }),
@@ -86,21 +85,19 @@ export async function getDashboard(userId: string): Promise<Dashboard> {
           where: { ...yearScope, mode: "single", expense: { state: "active" } },
           _count: true,
         }),
-        db.expense.groupBy({
-          by: ["bucket"],
+        db.expense.findMany({
           where: { ...yearScope, state: "active" },
-          _count: true,
-          _sum: { amount: true },
+          select: { id: true, bucket: true, amountEnc: true },
         }),
         db.importBatch.findFirst({
           where: yearScope,
           orderBy: { createdAt: "desc" },
-          select: { fileName: true },
+          select: { id: true, fileNameEnc: true },
         }),
       ])
-    : [[], null, [], [], [], [], null];
+    : [[], [], [], [], [], [], null];
 
-  const memberFor = (slot: Slot) => family.memberships.find((m) => m.slot === slot) ?? null;
+  const memberFor = (slot: Slot) => members.find((m) => m.slot === slot) ?? null;
   const factsFor = (memberId: string): PartnerFacts => ({
     commitment: (commitments.find((c) => c.userId === memberId)?.status ??
       "none") as CommitmentStatus,
@@ -113,20 +110,14 @@ export async function getDashboard(userId: string): Promise<Dashboard> {
     if (!member) return null;
     const memberId = member.user.id;
     const isMe = memberId === userId;
-    const commitment = commitments.find((c) => c.userId === memberId);
-    const sharedAmounts =
-      shared && commitment && "regularMonthly" in commitment
-        ? {
-            regularMonthly: commitment.regularMonthly as number,
-            specialAnnual: commitment.specialAnnual as number,
-          }
-        : null;
+    const amountRow = amountRows.find((c) => c.userId === memberId);
+    const amounts = amountRow && (isMe || shared) ? decryptCommitment(crypto, amountRow) : null;
     return {
       slot,
-      name: member.user.name ?? member.user.email,
+      name: displayName(member.user),
       isMe,
       stage: partnerStage(status ?? "setup", factsFor(memberId)),
-      amounts: (isMe ? myCommitment : null) ?? sharedAmounts,
+      amounts,
       takenCount: allocations.find((a) => a.ownerUserId === memberId)?._count ?? 0,
     };
   };
@@ -136,25 +127,33 @@ export async function getDashboard(userId: string): Promise<Dashboard> {
     return member ? factsFor(member.user.id) : null;
   };
 
-  const regular = buckets.find((b) => b.bucket === "regular");
-  const special = buckets.find((b) => b.bucket === "special");
-  const count = (regular?._count ?? 0) + (special?._count ?? 0);
+  let regularMonthly = 0;
+  let specialAnnual = 0;
+  for (const e of expenses) {
+    const amount = crypto.decInt("Expense", "amount", e.id, e.amountEnc);
+    if (e.bucket === "regular") regularMonthly += amount;
+    else specialAnnual += amount;
+  }
 
   return {
-    family: { name: family.name, currency: family.currency, language: family.language },
+    family: {
+      name: crypto.dec("Family", "name", ctx.familyId, family.nameEnc),
+      currency: family.currency,
+      language: family.language,
+    },
     year: year?.year ?? null,
     status,
     steps: buildSteps({
       status: status ?? "setup",
-      expenseCount: count,
+      expenseCount: expenses.length,
       partners: [slotFacts("A"), slotFacts("B")],
     }),
     partners: [partnerFor("A"), partnerFor("B")],
     expenses: {
-      count,
-      regularMonthly: regular?._sum.amount ?? 0,
-      specialAnnual: special?._sum.amount ?? 0,
-      lastFileName: lastImport?.fileName ?? null,
+      count: expenses.length,
+      regularMonthly,
+      specialAnnual,
+      lastFileName: lastImport ? decryptFileName(crypto, lastImport) : null,
     },
   };
 }

@@ -1,7 +1,8 @@
 import "server-only";
 import { NextResponse } from "next/server";
 import { ServiceError, type ServiceErrorCode } from "./errors";
-import { getSessionUser } from "./session";
+import type { Actor } from "./crypto";
+import { getActor } from "./session";
 
 const STATUS: Partial<Record<ServiceErrorCode, number>> = {
   invalid_input: 400,
@@ -17,6 +18,11 @@ const STATUS: Partial<Record<ServiceErrorCode, number>> = {
   board_locked: 409,
   commitment_required: 409,
   budget_not_approved: 409,
+  // The session is signed in but the family key isn't unlocked on this device: unlock and retry.
+  family_locked: 423,
+  wrong_passphrase: 400,
+  unlock_locked: 429,
+  passphrase_too_weak: 400,
 };
 
 /** HTTP status for an expected failure. A card taken first by the partner is a 409. */
@@ -35,16 +41,16 @@ const NO_STORE = { "Cache-Control": "no-store" };
  * Runs a JSON route for the signed-in user. Unauthenticated requests get 401; expected failures
  * get their status and code; anything else is a 500 without details.
  */
-export async function jsonRoute(run: (userId: string) => Promise<unknown>) {
-  const user = await getSessionUser();
-  if (!user) {
+export async function jsonRoute(run: (actor: Actor) => Promise<unknown>) {
+  const actor = await getActor();
+  if (!actor) {
     return NextResponse.json<ApiError>(
       { error: "unauthorized" },
       { status: 401, headers: NO_STORE },
     );
   }
   try {
-    return NextResponse.json(await run(user.id), { headers: NO_STORE });
+    return NextResponse.json(await run(actor), { headers: NO_STORE });
   } catch (error) {
     if (error instanceof ServiceError) {
       return NextResponse.json<ApiError>(

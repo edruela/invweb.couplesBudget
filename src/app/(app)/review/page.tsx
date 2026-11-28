@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { StepNav } from "@/components/StepNav";
 import { buttonClass, Card } from "@/components/ui";
 import { getReviewPage } from "@/server/review";
-import { requireMemberUser } from "@/server/session";
+import { requireUnlockedActor } from "@/server/session";
 import { ApprovalSection } from "./ApprovalSection";
 import { AutoRefresh } from "./client-utils";
 import { CommitmentsSection } from "./CommitmentsSection";
@@ -12,8 +12,8 @@ import { BudgetGlance } from "./BudgetGlance";
 import { Summary } from "./Summary";
 
 export default async function ReviewPage() {
-  const user = await requireMemberUser("/review");
-  const page = await getReviewPage(user.id);
+  const actor = await requireUnlockedActor("/review");
+  const page = await getReviewPage(actor);
   const t = await getTranslations("review");
 
   if (!page.open) {
