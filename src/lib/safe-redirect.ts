@@ -16,5 +16,9 @@ export function safeCallbackUrl(value: unknown): string {
     return "/";
   }
   if (url.origin !== BASE) return "/";
-  return `${url.pathname}${url.search}${url.hash}`;
+  // Normalising can itself produce "//host" (for example "/.//evil.com"), which a browser
+  // reads as another origin. The result must start with exactly one slash.
+  const out = `${url.pathname}${url.search}${url.hash}`;
+  if (!out.startsWith("/") || out.startsWith("//") || out.startsWith("/\\")) return "/";
+  return out;
 }
