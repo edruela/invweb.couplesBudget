@@ -42,7 +42,7 @@ test("two partners plan on the board: the first to take a card keeps it", async 
   const regularMeter = daniel.getByTestId("meter-regular");
   await expect(regularMeter).toContainText("$0 of $4,517.29/mo");
   await card(daniel, "Housing › Mortgage")
-    .getByRole("button", { name: "Add Housing › Mortgage to Regular expenses" })
+    .getByRole("button", { name: "Add to Regular expenses: Housing › Mortgage" })
     .click();
   await expect(lane(daniel, "Regular expenses").getByText("Housing › Mortgage")).toBeVisible();
   await expect(regularMeter).toContainText("$2,150 of $4,517.29/mo");
@@ -57,14 +57,14 @@ test("two partners plan on the board: the first to take a card keeps it", async 
   // A race: Maria's board hasn't caught up yet when Daniel takes the groceries.
   await maria.route("**/api/board", (route) => route.abort());
   await card(daniel, "Food › Groceries")
-    .getByRole("button", { name: /^Add .* to Regular/ })
+    .getByRole("button", { name: /^Add to Regular expenses: / })
     .click();
   await expect(lane(daniel, "Regular expenses").getByText("Food › Groceries")).toBeVisible();
   await expect(card(maria, "Food › Groceries").getByText("Taken by Daniel")).toHaveCount(0);
 
   const conflict = maria.waitForResponse((r) => r.url().endsWith("/api/board/take"));
   await card(maria, "Food › Groceries")
-    .getByRole("button", { name: /^Add .* to Regular/ })
+    .getByRole("button", { name: /^Add to Regular expenses: / })
     .click();
   expect((await conflict).status()).toBe(409);
   await expect(card(maria, "Food › Groceries").getByText("Taken by Daniel")).toBeVisible();
@@ -91,7 +91,7 @@ test("two partners plan on the board: the first to take a card keeps it", async 
 
   // Maria adds a special project in its lane: it's hers at once, and tagged New.
   const special = lane(maria, "Special projects");
-  await special.getByRole("button", { name: "Add an expense to Special projects" }).click();
+  await special.getByRole("button", { name: "Add expense to Special projects" }).click();
   await special.getByLabel("Category", { exact: true }).fill("Housing");
   await special.getByLabel("Subcategory").fill("Kitchen renovation");
   await special.getByLabel("Value per year").fill("7,700");
@@ -103,7 +103,7 @@ test("two partners plan on the board: the first to take a card keeps it", async 
   await expect(maria.getByTestId("meter-special")).toContainText("Nearly full · $1,300 left");
 
   // A duplicate is refused with a friendly message.
-  await special.getByRole("button", { name: "Add an expense to Special projects" }).click();
+  await special.getByRole("button", { name: "Add expense to Special projects" }).click();
   await special.getByLabel("Category", { exact: true }).fill("housing");
   await special.getByLabel("Subcategory").fill("MORTGAGE");
   await special.getByLabel("Value per year").fill("10");
@@ -155,7 +155,7 @@ test("two partners plan on the board: the first to take a card keeps it", async 
     daniel.getByText("Board submitted. When Maria submits too, the joint review opens."),
   ).toBeVisible();
   await expect(daniel.getByRole("button", { name: /^Return / })).toHaveCount(0);
-  await expect(daniel.getByRole("button", { name: /^Add .* to / })).toHaveCount(0);
+  await expect(daniel.getByRole("button", { name: /^Add (expense )?to / })).toHaveCount(0);
 
   await expect(maria.getByText("Daniel has submitted their board.")).toBeVisible({
     timeout: 8_000,

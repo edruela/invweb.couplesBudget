@@ -4,10 +4,10 @@ import { formatMoney } from "@/domain/money";
 import type { Step } from "@/domain/progress";
 import { Avatar, buttonClass, Card, SectionTitle } from "@/components/ui";
 import { getDashboard, type DashboardPartner } from "@/server/dashboard";
-import { requireSessionUser } from "@/server/session";
+import { requireMemberUser } from "@/server/session";
 
 export default async function DashboardPage() {
-  const user = await requireSessionUser();
+  const user = await requireMemberUser();
   const dashboard = await getDashboard(user.id);
   const t = await getTranslations("dashboard");
   const tc = await getTranslations("common");

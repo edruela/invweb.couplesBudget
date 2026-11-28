@@ -82,7 +82,8 @@ export async function getDashboard(userId: string): Promise<Dashboard> {
         db.approval.findMany({ where: yearScope, select: { userId: true } }),
         db.allocation.groupBy({
           by: ["ownerUserId"],
-          where: { ...yearScope, mode: "single" },
+          // Only expenses still in play: removed or missing-from-import ones aren't "taken".
+          where: { ...yearScope, mode: "single", expense: { state: "active" } },
           _count: true,
         }),
         db.expense.groupBy({

@@ -29,7 +29,10 @@ export async function completeSignIn(page: Page, email: string) {
   await clearLink("signin", email);
   await page.getByLabel("Email address").fill(email);
   await page.getByRole("button", { name: "Email me a sign-in link" }).click();
-  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible();
+  // A cold dev server compiles the sign-in action on first use: allow it time.
+  await expect(page.getByRole("heading", { name: "Check your email" })).toBeVisible({
+    timeout: 20_000,
+  });
   await page.goto(await readLink("signin", email));
 }
 

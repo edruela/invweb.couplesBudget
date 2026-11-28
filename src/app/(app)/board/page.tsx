@@ -1,13 +1,13 @@
 import { getTranslations } from "next-intl/server";
 import { StepNav } from "@/components/StepNav";
 import { getBoard } from "@/server/board";
-import { requireSessionUser } from "@/server/session";
+import { requireMemberUser } from "@/server/session";
 import { BoardClient } from "./BoardClient";
 
 export const dynamic = "force-dynamic";
 
 export default async function BoardPage() {
-  const user = await requireSessionUser("/board");
+  const user = await requireMemberUser("/board");
   const board = await getBoard(user.id);
   const t = await getTranslations("board");
   const partner = board.partner?.name;
