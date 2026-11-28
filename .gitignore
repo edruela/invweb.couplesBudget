@@ -28,4 +28,3 @@ npm-debug.log*
 
 # local tooling, not part of the app
 .claude/settings.local.json
-scripts/move-openrouter-key.sh
