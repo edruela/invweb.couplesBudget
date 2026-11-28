@@ -16,6 +16,7 @@ const STATUS: Partial<Record<ServiceErrorCode, number>> = {
   board_closed: 409,
   board_locked: 409,
   commitment_required: 409,
+  budget_not_approved: 409,
 };
 
 /** HTTP status for an expected failure. A card taken first by the partner is a 409. */
