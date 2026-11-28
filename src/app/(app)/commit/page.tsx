@@ -1,11 +1,11 @@
 import { getTranslations } from "next-intl/server";
 import { StepNav } from "@/components/StepNav";
 import { getCommitmentPage } from "@/server/commitments";
-import { requireSessionUser } from "@/server/session";
+import { requireMemberUser } from "@/server/session";
 import { CommitForm } from "./CommitForm";
 
 export default async function CommitPage() {
-  const user = await requireSessionUser();
+  const user = await requireMemberUser();
   const page = await getCommitmentPage(user.id);
   const t = await getTranslations("commit");
   const status = page.mine?.status ?? "none";
@@ -21,7 +21,7 @@ export default async function CommitPage() {
         </div>
         <span
           className={`rounded-full px-3 py-1 text-sm font-semibold ${
-            status === "submitted" ? "bg-[#E7F4EC] text-partner-b" : "bg-[#EAEDF2] text-muted"
+            status === "submitted" ? "bg-[#E7F4EC] text-[#166534]" : "bg-[#EAEDF2] text-muted"
           }`}
         >
           {t(`status.${status}`)}

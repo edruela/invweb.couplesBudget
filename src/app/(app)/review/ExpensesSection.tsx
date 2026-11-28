@@ -303,6 +303,7 @@ function ExpenseRow({ row, ...props }: Shared & { row: ReviewRow }) {
             </label>
             <input
               id={`${idBase}-split`}
+              autoFocus
               type="number"
               inputMode="numeric"
               min={MIN_SPLIT_PERCENT}
@@ -355,6 +356,7 @@ function ExpenseRow({ row, ...props }: Shared & { row: ReviewRow }) {
             <div className="flex items-center gap-2">
               <input
                 id={`${idBase}-amount`}
+                autoFocus
                 inputMode="decimal"
                 autoComplete="off"
                 value={amount}
@@ -405,6 +407,7 @@ function ExpenseRow({ row, ...props }: Shared & { row: ReviewRow }) {
             </label>
             <input
               id={`${idBase}-reason`}
+              autoFocus
               maxLength={200}
               value={reason}
               onChange={(e) => setReason(e.target.value)}

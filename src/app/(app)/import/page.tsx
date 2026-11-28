@@ -2,11 +2,11 @@ import Link from "next/link";
 import { getFormatter, getTranslations } from "next-intl/server";
 import { buttonClass, Card } from "@/components/ui";
 import { getImportPage, MAX_IMPORT_BYTES } from "@/server/imports";
-import { requireSessionUser } from "@/server/session";
+import { requireMemberUser } from "@/server/session";
 import { ImportFlow } from "./ImportFlow";
 
 export default async function ImportPage() {
-  const user = await requireSessionUser();
+  const user = await requireMemberUser();
   const page = await getImportPage(user.id);
   const t = await getTranslations("import");
   const te = await getTranslations("errors");

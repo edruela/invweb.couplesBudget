@@ -223,6 +223,7 @@
     },
     "formatNotes": "Save the file as CSV with UTF-8 encoding. Column names can be in any case. Currency symbols and thousands separators are fine, for example \"$2,150.00\".",
     "exampleRow": "Example row:",
+    "exampleRowValue": "Housing,Mortgage,regular,2150,2150",
     "chooseAnother": "Choose another file",
     "tiles": {
       "ready": "Ready to import",
@@ -402,14 +403,14 @@
       "takenByLabel": "{name}, taken by {partner}",
       "addRegular": "Add to Regular",
       "addSpecial": "Add to Special",
-      "addLabel": "Add {name} to {lane}",
+      "addLabel": "Add to {lane}: {name}",
       "return": "Return",
       "returnLabel": "Return {name} to the backlog",
       "move": "Move {name}"
     },
     "add": {
       "open": "+ Add expense",
-      "openLabel": "Add an expense to {lane}",
+      "openLabel": "Add expense to {lane}",
       "title": "New expense",
       "category": "Category",
       "categoryPlaceholder": "For example, Kids",
@@ -551,7 +552,7 @@
       "splitSave": "Save split",
       "splitInvalid": "Enter a whole number from 1 to 99.",
       "editAmount": "Edit amount",
-      "editAmountLabel": "Edit the amount of {name}",
+      "editAmountLabel": "Edit amount of {name}",
       "amountLabel": "Amount for {name}",
       "save": "Save amount",
       "cancel": "Cancel",

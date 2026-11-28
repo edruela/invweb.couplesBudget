@@ -1,6 +1,7 @@
 import "server-only";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
+import { findFamilyContext } from "./tenant";
 
 export { safeCallbackUrl } from "@/lib/safe-redirect";
 
@@ -21,5 +22,15 @@ export async function getSessionUser(): Promise<SessionUser | null> {
 export async function requireSessionUser(returnTo?: string): Promise<SessionUser> {
   const user = await getSessionUser();
   if (!user) redirect(returnTo ? `/signin?callbackUrl=${encodeURIComponent(returnTo)}` : "/signin");
+  return user;
+}
+
+/**
+ * The signed-in user who belongs to a family; anyone else goes to onboarding (or sign-in).
+ * Family pages use this, so they redirect instead of failing while the layout redirects.
+ */
+export async function requireMemberUser(returnTo?: string): Promise<SessionUser> {
+  const user = await requireSessionUser(returnTo);
+  if (!(await findFamilyContext(user.id))) redirect("/onboarding");
   return user;
 }

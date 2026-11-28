@@ -200,7 +200,7 @@ function FormatHelp() {
       <p className="mt-3 text-sm text-muted">
         {t("exampleRow")}{" "}
         <code className="rounded bg-canvas px-1.5 py-0.5 font-mono text-ink">
-          Housing,Mortgage,regular,2150,2150
+          {t("exampleRowValue")}
         </code>
       </p>
     </Card>
@@ -331,7 +331,12 @@ function Preview({
       )}
 
       {preview.groups.length > 0 && (
-        <Card className="relative overflow-x-auto">
+        // Scrolls sideways on narrow screens, so keyboard users must be able to focus it.
+        <Card
+          tabIndex={0}
+          aria-label={t("table.caption")}
+          className="relative overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-partner-a"
+        >
           <table className="w-full min-w-[640px] border-collapse text-left text-sm">
             <caption className="sr-only">{t("table.caption")}</caption>
             <thead>

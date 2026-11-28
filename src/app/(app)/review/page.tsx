@@ -3,7 +3,7 @@ import { getTranslations } from "next-intl/server";
 import { StepNav } from "@/components/StepNav";
 import { buttonClass, Card } from "@/components/ui";
 import { getReviewPage } from "@/server/review";
-import { requireSessionUser } from "@/server/session";
+import { requireMemberUser } from "@/server/session";
 import { ApprovalSection } from "./ApprovalSection";
 import { AutoRefresh } from "./client-utils";
 import { CommitmentsSection } from "./CommitmentsSection";
@@ -12,7 +12,7 @@ import { RolloverSection } from "./RolloverSection";
 import { Summary } from "./Summary";
 
 export default async function ReviewPage() {
-  const user = await requireSessionUser("/review");
+  const user = await requireMemberUser("/review");
   const page = await getReviewPage(user.id);
   const t = await getTranslations("review");
 

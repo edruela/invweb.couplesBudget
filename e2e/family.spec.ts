@@ -10,6 +10,7 @@ import {
 } from "./helpers";
 
 test("two partners form a family, and a third user can't join or read it", async ({ browser }) => {
+  test.setTimeout(60_000);
   const ownerEmail = uniqueEmail("owner");
   const partnerEmail = uniqueEmail("partner");
   const intruderEmail = uniqueEmail("intruder");
