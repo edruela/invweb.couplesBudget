@@ -188,6 +188,25 @@ model Passkey {
   @@index([userId])
 }
 
+enum WebAuthnPurpose {
+  registration
+  authentication
+}
+
+/// Short-lived, single-use WebAuthn challenges. Bound to one browser through the cb_webauthn
+/// cookie (only its SHA-256 is stored here) and, when someone is signed in, to that user.
+model WebAuthnChallenge {
+  id        String          @id @default(cuid())
+  tokenHash String          @unique
+  purpose   WebAuthnPurpose
+  challenge String
+  userId    String?
+  expiresAt DateTime
+  createdAt DateTime        @default(now())
+
+  @@index([expiresAt])
+}
+
 // ---------- Budget year ----------
 
 enum BudgetYearStatus {
