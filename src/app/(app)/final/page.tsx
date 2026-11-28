@@ -10,7 +10,7 @@ import { finalFormatters, type FinalFormatters } from "@/domain/final-report";
 import type { Bucket } from "@/domain/import";
 import { formatMoney } from "@/domain/money";
 import { getFinalPage, type FinalData } from "@/server/final";
-import { requireSessionUser } from "@/server/session";
+import { requireMemberUser } from "@/server/session";
 import { ReopenControl } from "./ReopenControl";
 
 type T = Awaited<ReturnType<typeof getTranslations<"final">>>;
@@ -19,7 +19,7 @@ const dot = { A: "bg-partner-a", B: "bg-partner-b", family: "bg-ink" } as const;
 const text = { A: "text-partner-a", B: "text-partner-b" } as const;
 
 export default async function FinalPage() {
-  const user = await requireSessionUser("/final");
+  const user = await requireMemberUser("/final");
   const page = await getFinalPage(user.id);
   const t = await getTranslations("final");
 

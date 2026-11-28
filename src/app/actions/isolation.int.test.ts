@@ -47,12 +47,14 @@ class Redirect extends Error {
 // Imported after the mocks are declared (vi.mock is hoisted anyway).
 const commitmentActions = await import("./commitments");
 const familyActions = await import("./family");
+const finalActions = await import("./final");
 const importActions = await import("./imports");
 const reviewActions = await import("./review");
 
 const MODULES = {
   commitments: commitmentActions,
   family: familyActions,
+  final: finalActions,
   imports: importActions,
   review: reviewActions,
 };
@@ -205,6 +207,11 @@ const ACTION_CASES: ActionCase[] = [
     name: "review.withdrawApprovalAction",
     call: () => reviewActions.withdrawApprovalAction(),
     member: { as: "reviewer", expect: { ok: own } },
+  },
+  {
+    name: "final.reopenBudgetAction",
+    call: () => finalActions.reopenBudgetAction(),
+    member: { as: "reviewer", expect: { error: "budget_not_approved" } },
   },
 ];
 

@@ -25,11 +25,12 @@ import * as commitments from "./commitments";
 import * as dashboard from "./dashboard";
 import { ServiceError } from "./errors";
 import * as families from "./families";
+import * as final from "./final";
 import * as imports from "./imports";
 import * as invites from "./invites";
 import * as review from "./review";
 
-const MODULES = { families, invites, imports, commitments, board, review, dashboard };
+const MODULES = { families, invites, imports, commitments, board, review, dashboard, final };
 
 /** Exported functions that take no user and touch no family data. */
 const EXEMPT: Record<string, string> = {
@@ -288,6 +289,24 @@ export const SERVICE_CASES: ServiceCase[] = [
     name: "board.submitBoard",
     call: (u) => board.submitBoard(u),
     member: { as: "planner", expect: { resolves: "submits the caller's own board" } },
+  },
+  // ---------- final (M6) ----------
+  // The reviewer's own year is in review, so the approved-only calls refuse with
+  // budget_not_approved for their own family; they never reach the victim's data.
+  {
+    name: "final.getFinalPage",
+    call: (u) => final.getFinalPage(u),
+    member: { as: "reviewer", expect: { resolves: reads } },
+  },
+  {
+    name: "final.requireFinalData",
+    call: (u) => final.requireFinalData(u),
+    member: { as: "reviewer", expect: { rejects: "budget_not_approved" } },
+  },
+  {
+    name: "final.reopenBudget",
+    call: (u) => final.reopenBudget(u),
+    member: { as: "reviewer", expect: { rejects: "budget_not_approved" } },
   },
 ];
 

@@ -56,12 +56,23 @@ export const API_ROUTES: ApiRoute[] = [
     }),
     member: "own-data",
   },
+  // The member's own year isn't approved, so the exports refuse for their own family (409).
+  { method: "GET", path: "/api/final/export.csv", member: { status: 409 } },
+  { method: "GET", path: "/api/final/export.pdf", member: { status: 409 } },
   // Last: locks the member's own board.
   { method: "POST", path: "/api/board/submit", member: "own-data" },
 ];
 
 /** Pages that show family data. Outsiders go to onboarding; anonymous visitors to sign-in. */
-export const FAMILY_PAGES = ["/dashboard", "/settings", "/import", "/commit", "/board", "/review"];
+export const FAMILY_PAGES = [
+  "/dashboard",
+  "/settings",
+  "/import",
+  "/commit",
+  "/board",
+  "/review",
+  "/final",
+];
 
 function send(request: APIRequestContext, route: ApiRoute, y: Victim) {
   const options = route.body ? { data: route.body(y) } : {};
