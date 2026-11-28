@@ -1,0 +1,22 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+
+  --color-ink: #18202c;
+  --color-muted: #4a5361;
+  --color-line: #e3e6eb;
+  --color-canvas: #f6f7f9;
+
+  /* Partner and status colours. Never use colour alone: always pair it with a label. */
+  --color-partner-a: #1d4ed8;
+  --color-partner-a-dark: #1e3a8a;
+  --color-partner-b: #15803d;
+  --color-uncovered: #b45309;
+  --color-over: #b91c1c;
+}
+
+body {
+  background: var(--color-canvas);
+  color: var(--color-ink);
+}

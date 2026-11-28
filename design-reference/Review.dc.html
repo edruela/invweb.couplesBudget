@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step 3 · Joint review</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="min-height: 1900px; background: #F6F7F9; font-family: Inter, system-ui, sans-serif; color: #18202C">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+<div style="max-width: 1280px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #18202C; font-weight: 700; font-size: 17px">
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="11" cy="14" r="8" stroke="#1D4ED8" stroke-width="2.2"></circle><circle cx="17" cy="14" r="8" stroke="#15803D" stroke-width="2.2"></circle></svg>
+Couples Budget</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a href="Main.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Dashboard</a>
+<a href="Settings.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Family settings</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: #4A5361">
+<span>Rivera family · 2027</span>
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #1D4ED8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">D</span>
+<span style="width: 32px; height: 32px; border-radius: 50%; background: #15803D; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; margin-left: -14px; border: 2px solid #FFFFFF">M</span>
+</div>
+</div>
+</header>
+<main style="max-width: 1280px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 24px">
+<nav aria-label="Budget steps" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 600">
+<a href="Commit.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #E7F4EC; color: #15803D; text-decoration: none">1 · Commit ✓</a>
+<a href="Board.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #E7F4EC; color: #15803D; text-decoration: none">2 · Plan on board ✓</a>
+<a href="Review.dc.html" aria-current="step" style="padding: 10px 14px; border-radius: 999px; background: #1D4ED8; color: #FFFFFF; text-decoration: none">3 · Joint review</a>
+<a href="Final.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E6EB; color: #4A5361; text-decoration: none">4 · Final budget</a>
+</nav>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Joint review</h1>
+<p style="margin: 0; font-size: 16px; color: #4A5361">Both plans side by side. Cover what's left, move or split expenses, and remove what you can do without.</p>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(340px, 1fr)); gap: 16px">
+<sc-for list="{{ buckets }}" as="b" hint-placeholder-count="2">
+<section aria-label="{{ b.title }}" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 12px">
+<div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap">
+<h2 style="margin: 0; font-size: 18px; font-weight: 700">{{ b.title }}</h2>
+<span style="font-size: 13px; color: #4A5361">{{ b.unit }}</span>
+</div>
+<div role="table" aria-label="{{ b.title }} by partner" style="display: flex; flex-direction: column; font-size: 14px">
+<div role="row" style="display: grid; grid-template-columns: minmax(80px, 1.1fr) repeat(3, minmax(0, 1fr)); gap: 8px; padding: 8px 0; color: #4A5361; font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em">
+<span role="columnheader">Partner</span><span role="columnheader" style="text-align: right">Available</span><span role="columnheader" style="text-align: right">Covered</span><span role="columnheader" style="text-align: right">Balance</span>
+</div>
+<sc-for list="{{ b.rows }}" as="r" hint-placeholder-count="3">
+<div role="row" style="display: grid; grid-template-columns: minmax(80px, 1.1fr) repeat(3, minmax(0, 1fr)); gap: 8px; padding: 10px 0; border-top: 1px solid #EDF0F3; font-weight: {{ r.weight }}">
+<span role="rowheader" style="display: flex; align-items: center; gap: 8px"><span style="width: 10px; height: 10px; border-radius: 50%; background: {{ r.dot }}"></span>{{ r.name }}</span>
+<span role="cell" style="text-align: right">{{ r.avail }}<sc-if value="{{ r.hasRoll }}" hint-placeholder-val="{{ false }}"><span style="display: block; font-size: 12px; color: #4A5361; font-weight: 400">incl. {{ r.roll }} roll-over</span></sc-if></span>
+<span role="cell" style="text-align: right">{{ r.covered }}</span>
+<span role="cell" style="text-align: right; color: {{ r.balColor }}">{{ r.balance }}</span>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ b.hasUncovered }}" hint-placeholder-val="{{ true }}">
+<div style="display: flex; justify-content: space-between; gap: 8px; padding: 10px 12px; border-radius: 10px; background: #FDF3E7; color: #9A3F07; font-size: 14px; font-weight: 600"><span>Not covered yet</span><span>{{ b.uncovered }}</span></div>
+</sc-if>
+</section>
+</sc-for>
+</div>
+<section aria-labelledby="roll-h" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 20px; display: flex; flex-wrap: wrap; gap: 20px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 420px">
+<h2 id="roll-h" style="margin: 0; font-size: 18px; font-weight: 700">Roll unused regular budget into special projects</h2>
+<p style="margin: 0; font-size: 14px; color: #4A5361; line-height: 1.5">Each partner's unused monthly regular budget × 12 is added to their special projects for the year.</p>
+<div style="display: flex; flex-wrap: wrap; gap: 8px 20px; font-size: 14px; margin-top: 4px">
+<span><span style="font-weight: 700; color: #1D4ED8">Daniel</span> {{ rollA.line }}</span>
+<span><span style="font-weight: 700; color: #15803D">Maria</span> {{ rollB.line }}</span>
+</div>
+</div>
+<button type="button" aria-pressed="{{ rollOn }}" onClick="{{ toggleRoll }}" style="display: flex; align-items: center; gap: 12px; min-height: 48px; padding: 0 16px; border: 1px solid #DCE1E8; border-radius: 12px; background: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; color: #18202C; cursor: pointer">
+<span style="width: 44px; height: 26px; border-radius: 999px; background: {{ rollTrack }}; position: relative; display: block"><span style="position: absolute; top: 3px; left: {{ rollKnob }}; width: 20px; height: 20px; border-radius: 50%; background: #FFFFFF; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25)"></span></span>
+{{ rollLabel }}
+</button>
+</section>
+<section aria-labelledby="exp-h" style="display: flex; flex-direction: column; gap: 14px">
+<div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; flex-wrap: wrap">
+<h2 id="exp-h" style="margin: 0; font-size: 20px; font-weight: 700">Expenses</h2>
+<span style="font-size: 14px; color: #4A5361">Change who covers each expense, edit its amount, or remove it.</span>
+</div>
+<form onSubmit="{{ addSubmit }}" aria-label="Add an expense together" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end">
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 2 1 220px">
+<label for="add-name" style="font-size: 13px; font-weight: 600">New expense</label>
+<input id="add-name" type="text" placeholder="e.g. Family wedding" value="{{ draftName }}" onChange="{{ onName }}" style="height: 42px; padding: 0 10px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 120px">
+<label for="add-amt" style="font-size: 13px; font-weight: 600">Value ($)</label>
+<input id="add-amt" type="number" min="0" placeholder="0" value="{{ draftAmount }}" onChange="{{ onAmount }}" style="height: 42px; padding: 0 10px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px">
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 170px">
+<label for="add-bucket" style="font-size: 13px; font-weight: 600">Bucket</label>
+<select id="add-bucket" value="{{ draftBucket }}" onChange="{{ onBucket }}" style="height: 42px; padding: 0 8px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px; background: #FFFFFF">
+<option value="regular">Regular (monthly)</option>
+<option value="special">Special project (annual)</option>
+</select>
+</div>
+<div style="display: flex; flex-direction: column; gap: 4px; flex: 1 1 150px">
+<label for="add-owner" style="font-size: 13px; font-weight: 600">Covered by</label>
+<select id="add-owner" value="{{ draftOwner }}" onChange="{{ onOwner }}" style="height: 42px; padding: 0 8px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px; background: #FFFFFF">
+<option value="U">Not decided</option>
+<option value="A">Daniel</option>
+<option value="B">Maria</option>
+<option value="S">Split 50/50</option>
+</select>
+</div>
+<button type="submit" style="height: 42px; padding: 0 16px; border: none; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Add expense</button>
+<sc-if value="{{ hasError }}" hint-placeholder-val="{{ false }}"><span role="alert" style="flex-basis: 100%; font-size: 13px; color: #B91C1C">{{ error }}</span></sc-if>
+</form>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+<section aria-label="{{ g.title }}" style="background: #FFFFFF; border: 1px solid {{ g.border }}; border-radius: 16px; overflow: hidden">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 16px; background: {{ g.headBg }}; flex-wrap: wrap">
+<h3 style="margin: 0; font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 10px"><span style="width: 12px; height: 12px; border-radius: 50%; background: {{ g.dot }}"></span>{{ g.title }} <span style="font-weight: 500; color: #4A5361; font-size: 14px">({{ g.count }})</span></h3>
+<span style="font-size: 14px; color: #4A5361">{{ g.subtotal }}</span>
+</div>
+<sc-if value="{{ g.empty }}" hint-placeholder-val="{{ false }}"><p style="margin: 0; padding: 14px 16px; font-size: 14px; color: #4A5361; border-top: 1px solid #EDF0F3">{{ g.emptyText }}</p></sc-if>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 10px 16px; border-top: 1px solid #EDF0F3">
+<div style="display: flex; flex-direction: column; gap: 2px; flex: 1 1 200px; min-width: 0">
+<span style="display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 15px; color: {{ r.nameColor }}">{{ r.name }}<sc-if value="{{ r.isNew }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #FDF3E7; color: #9A3F07; text-transform: uppercase; letter-spacing: 0.04em">New</span></sc-if></span>
+<span style="font-size: 12px; color: #4A5361">{{ r.bucketLabel }}{{ r.splitNote }}</span>
+</div>
+<div style="display: flex; align-items: center; gap: 6px; font-size: 14px; color: #4A5361">
+<span>$</span>
+<input type="number" min="0" aria-label="{{ r.amountLabel }}" value="{{ r.amount }}" onChange="{{ r.onAmount }}" disabled="{{ r.removed }}" style="width: 90px; height: 38px; padding: 0 8px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px; font-weight: 600; color: #18202C; text-align: right">
+<span style="width: 26px">{{ r.per }}</span>
+</div>
+<sc-if value="{{ r.active }}" hint-placeholder-val="{{ true }}">
+<div role="group" aria-label="{{ r.groupLabel }}" style="display: flex; gap: 4px; flex-wrap: wrap">
+<sc-for list="{{ r.opts }}" as="o" hint-placeholder-count="4">
+<button type="button" aria-pressed="{{ o.sel }}" onClick="{{ o.pick }}" style="min-height: 36px; padding: 0 10px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: {{ o.bg }}; color: {{ o.fg }}; border: 1px solid {{ o.bd }}">{{ o.label }}</button>
+</sc-for>
+<button type="button" aria-label="{{ r.removeLabel }}" onClick="{{ r.remove }}" style="min-height: 36px; padding: 0 10px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: #FFFFFF; color: #B91C1C; border: 1px solid #F1C6C6">Remove</button>
+</div>
+</sc-if>
+<sc-if value="{{ r.removed }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ r.restore }}" style="min-height: 36px; padding: 0 12px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; background: #FFFFFF; color: #18202C; border: 1px solid #DCE1E8">Restore</button>
+</sc-if>
+</div>
+</sc-for>
+</section>
+</sc-for>
+</section>
+<section aria-labelledby="approve-h" style="background: #18202C; color: #FFFFFF; border-radius: 16px; padding: 24px; display: flex; flex-wrap: wrap; gap: 16px; align-items: center; justify-content: space-between">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 380px">
+<h2 id="approve-h" style="margin: 0; font-size: 18px; font-weight: 700">Approve the 2027 budget</h2>
+<p style="margin: 0; font-size: 14px; color: #C9D0DA">{{ approveHint }}</p>
+</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<button type="button" aria-pressed="{{ apA }}" onClick="{{ toggleA }}" style="min-height: 46px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; background: {{ apABg }}; color: #FFFFFF; border: 1px solid #5B83F0">{{ apALabel }}</button>
+<button type="button" aria-pressed="{{ apB }}" onClick="{{ toggleB }}" style="min-height: 46px; padding: 0 16px; border-radius: 10px; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer; background: {{ apBBg }}; color: #FFFFFF; border: 1px solid #3FA565">{{ apBLabel }}</button>
+<sc-if value="{{ bothApproved }}" hint-placeholder-val="{{ false }}">
+<a href="Final.dc.html" style="min-height: 46px; padding: 0 20px; border-radius: 10px; background: #FFFFFF; color: #18202C; font-size: 15px; font-weight: 700; text-decoration: none; display: flex; align-items: center">See final budget</a>
+</sc-if>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1900}}'>
+const SEED = [
+{ id: 'mortgage', name: 'Mortgage', bucket: 'regular', amount: 2150, owner: 'A' },
+{ id: 'electricity', name: 'Electricity', bucket: 'regular', amount: 145, owner: 'A' },
+{ id: 'water', name: 'Water & sewer', bucket: 'regular', amount: 62, owner: 'A' },
+{ id: 'internet', name: 'Internet', bucket: 'regular', amount: 80, owner: 'A' },
+{ id: 'carloan', name: 'Car loan', bucket: 'regular', amount: 410, owner: 'A' },
+{ id: 'carins', name: 'Car insurance', bucket: 'regular', amount: 168, owner: 'A' },
+{ id: 'fuel', name: 'Fuel', bucket: 'regular', amount: 240, owner: 'A' },
+{ id: 'homeins', name: 'Home insurance', bucket: 'regular', amount: 125, owner: 'A' },
+{ id: 'heating', name: 'Gas heating', bucket: 'regular', amount: 88, owner: 'A' },
+{ id: 'gym', name: 'Gym membership', bucket: 'regular', amount: 90, owner: 'A' },
+{ id: 'mobile', name: 'Mobile phones', bucket: 'regular', amount: 110, owner: 'B' },
+{ id: 'groceries', name: 'Groceries', bucket: 'regular', amount: 920, owner: 'B' },
+{ id: 'health', name: 'Health insurance', bucket: 'regular', amount: 640, owner: 'B' },
+{ id: 'streaming', name: 'Streaming subscriptions', bucket: 'regular', amount: 48, owner: 'B' },
+{ id: 'tuition', name: 'School tuition', bucket: 'regular', amount: 850, owner: 'B' },
+{ id: 'childcare', name: 'After-school care', bucket: 'regular', amount: 380, owner: 'B' },
+{ id: 'pets', name: 'Pet care', bucket: 'regular', amount: 95, owner: 'B' },
+{ id: 'dining', name: 'Dining out', bucket: 'regular', amount: 310, owner: 'U' },
+{ id: 'proptax', name: 'Property tax', bucket: 'special', amount: 4600, owner: 'A' },
+{ id: 'repairs', name: 'Home repairs', bucket: 'special', amount: 3200, owner: 'A' },
+{ id: 'carmaint', name: 'Car maintenance', bucket: 'special', amount: 1400, owner: 'A' },
+{ id: 'holiday', name: 'Summer holiday', bucket: 'special', amount: 6500, owner: 'B' },
+{ id: 'gifts', name: 'Holiday gifts', bucket: 'special', amount: 1800, owner: 'B' },
+{ id: 'school', name: 'Back-to-school', bucket: 'special', amount: 900, owner: 'B' },
+{ id: 'kitchen', name: 'Kitchen renovation', bucket: 'special', amount: 7500, owner: 'B', isNew: true },
+{ id: 'medical', name: 'Medical & dental', bucket: 'special', amount: 1500, owner: 'U' }
+];
+const COMMIT = { A: { regular: 4500, special: 8000 }, B: { regular: 3200, special: 9000 } };
+const fmt = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
+const OWNER = {
+A: { label: 'Daniel', color: '#1D4ED8' },
+B: { label: 'Maria', color: '#15803D' },
+S: { label: 'Split', color: '#6D28D9' },
+U: { label: 'Not decided', color: '#B45309' }
+};
+class Component extends DCLogic {
+items() { return (this.state && this.state.items) || SEED; }
+update(id, patch) {
+this.setState({ items: this.items().map((it) => it.id === id ? Object.assign({}, it, patch) : it) });
+}
+add(e) {
+if (e && e.preventDefault) e.preventDefault();
+const s = this.state || {};
+const name = (s.draftName || '').trim();
+const amount = parseFloat(s.draftAmount);
+if (!name || !(amount > 0)) { this.setState({ error: 'Add a description and a value above 0.' }); return; }
+const seq = (s.seq || 0) + 1;
+const it = { id: 'new' + seq, name, bucket: s.draftBucket || 'regular', amount, owner: s.draftOwner || 'U', isNew: true };
+this.setState({ items: this.items().concat([it]), seq, draftName: '', draftAmount: '', error: '' });
+}
+renderVals() {
+const s = this.state || {};
+const items = this.items();
+const rollOn = s.rollOn ?? true;
+const cov = (p, b) => items.filter((i) => i.bucket === b).reduce((a, i) => a + (i.owner === p ? i.amount : i.owner === 'S' ? i.amount / 2 : 0), 0);
+const unc = (b) => items.filter((i) => i.bucket === b && i.owner === 'U').reduce((a, i) => a + i.amount, 0);
+const regA = cov('A', 'regular');
+const regB = cov('B', 'regular');
+const unusedA = Math.max(0, COMMIT.A.regular - regA);
+const unusedB = Math.max(0, COMMIT.B.regular - regB);
+const rollA = rollOn ? unusedA * 12 : 0;
+const rollB = rollOn ? unusedB * 12 : 0;
+const spA = cov('A', 'special');
+const spB = cov('B', 'special');
+const bal = (n, per) => n >= 0 ? { text: '+' + fmt(n) + per, color: '#15803D' } : { text: '−' + fmt(-n) + per + ' short', color: '#B91C1C' };
+const row = (name, dot, avail, covered, per, roll, bold) => {
+const b = bal(avail - covered, per);
+return { name, dot, avail: fmt(avail) + per, covered: fmt(covered) + per, balance: b.text, balColor: b.color, hasRoll: roll > 0, roll: fmt(roll), weight: bold ? '700' : '400' };
+};
+const buckets = [
+{
+title: 'Regular expenses', unit: 'per month',
+rows: [
+row('Daniel', '#1D4ED8', COMMIT.A.regular, regA, '/mo', 0),
+row('Maria', '#15803D', COMMIT.B.regular, regB, '/mo', 0),
+row('Family', '#18202C', COMMIT.A.regular + COMMIT.B.regular, regA + regB, '/mo', 0, true)
+],
+hasUncovered: unc('regular') > 0, uncovered: fmt(unc('regular')) + '/mo'
+},
+{
+title: 'Special projects', unit: 'per year',
+rows: [
+row('Daniel', '#1D4ED8', COMMIT.A.special + rollA, spA, '/yr', rollA),
+row('Maria', '#15803D', COMMIT.B.special + rollB, spB, '/yr', rollB),
+row('Family', '#18202C', COMMIT.A.special + COMMIT.B.special + rollA + rollB, spA + spB, '/yr', rollA + rollB, true)
+],
+hasUncovered: unc('special') > 0, uncovered: fmt(unc('special')) + '/yr'
+}
+];
+const mkRow = (it) => {
+const removed = it.owner === 'X';
+const opts = ['A', 'B', 'S', 'U'].map((k) => {
+const sel = it.owner === k;
+const o = OWNER[k];
+let bg = '#FFFFFF', fg = '#4A5361', bd = '#DCE1E8';
+if (sel && k === 'U') { bg = '#FDF3E7'; fg = '#9A3F07'; bd = '#F3C892'; }
+else if (sel) { bg = o.color; fg = '#FFFFFF'; bd = o.color; }
+return { label: o.label, sel, bg, fg, bd, pick: () => this.update(it.id, { owner: k }) };
+});
+const per = it.bucket === 'regular' ? '/mo' : '/yr';
+return {
+name: it.name, isNew: !!it.isNew, amount: it.amount, per,
+nameColor: removed ? '#5B6472' : '#18202C',
+bucketLabel: it.bucket === 'regular' ? 'Regular' : 'Special project',
+splitNote: it.owner === 'S' ? ' · ' + fmt(it.amount / 2) + per + ' each' : '',
+amountLabel: 'Amount for ' + it.name,
+groupLabel: 'Who covers ' + it.name,
+removeLabel: 'Remove ' + it.name + ' from 2027',
+removed, active: !removed, opts,
+onAmount: (e) => { const n = parseFloat(e.target.value); this.update(it.id, { amount: isNaN(n) ? 0 : n }); },
+remove: () => this.update(it.id, { owner: 'X' }),
+restore: () => this.update(it.id, { owner: 'U' })
+};
+};
+const defs = [
+{ k: 'U', title: 'Not covered yet', dot: '#B45309', headBg: '#FDF3E7', border: '#F3C892', emptyText: 'Everything is covered.' },
+{ k: 'A', title: 'Daniel covers', dot: '#1D4ED8', headBg: '#F4F7FE', border: '#E3E6EB', emptyText: 'Nothing assigned to Daniel.' },
+{ k: 'B', title: 'Maria covers', dot: '#15803D', headBg: '#F2F9F4', border: '#E3E6EB', emptyText: 'Nothing assigned to Maria.' },
+{ k: 'S', title: 'Split 50/50', dot: '#6D28D9', headBg: '#F6F3FE', border: '#E3E6EB', emptyText: 'Nothing split yet.' },
+{ k: 'X', title: 'Removed from 2027', dot: '#8B94A3', headBg: '#F6F7F9', border: '#E3E6EB', emptyText: 'Nothing removed.' }
+];
+const groups = defs.map((d) => {
+const list = items.filter((i) => i.owner === d.k);
+const r = list.filter((i) => i.bucket === 'regular').reduce((a, i) => a + i.amount, 0);
+const sp = list.filter((i) => i.bucket === 'special').reduce((a, i) => a + i.amount, 0);
+return Object.assign({}, d, {
+rows: list.map(mkRow), count: list.length, empty: list.length === 0,
+subtotal: fmt(r) + '/mo · ' + fmt(sp) + '/yr'
+});
+});
+const apA = !!s.apA, apB = !!s.apB;
+const open = unc('regular') + unc('special');
+return {
+buckets, groups,
+rollOn,
+rollLabel: rollOn ? 'Roll-over on' : 'Roll-over off',
+rollTrack: rollOn ? '#1D4ED8' : '#A9B3C1',
+rollKnob: rollOn ? '21px' : '3px',
+rollA: { line: fmt(unusedA) + '/mo unused × 12 = ' + fmt(unusedA * 12) },
+rollB: { line: fmt(unusedB) + '/mo unused × 12 = ' + fmt(unusedB * 12) },
+toggleRoll: () => this.setState({ rollOn: !rollOn }),
+draftName: s.draftName || '', draftAmount: s.draftAmount || '',
+draftBucket: s.draftBucket || 'regular', draftOwner: s.draftOwner || 'U',
+error: s.error || '', hasError: !!s.error,
+onName: (e) => this.setState({ draftName: e.target.value }),
+onAmount: (e) => this.setState({ draftAmount: e.target.value }),
+onBucket: (e) => this.setState({ draftBucket: e.target.value }),
+onOwner: (e) => this.setState({ draftOwner: e.target.value }),
+addSubmit: (e) => this.add(e),
+apA, apB, bothApproved: apA && apB,
+apALabel: apA ? 'Daniel approved ✓' : 'Daniel: approve',
+apBLabel: apB ? 'Maria approved ✓' : 'Maria: approve',
+apABg: apA ? '#1D4ED8' : 'transparent',
+apBBg: apB ? '#15803D' : 'transparent',
+toggleA: () => this.setState({ apA: !apA }),
+toggleB: () => this.setState({ apB: !apB }),
+approveHint: open > 0 ? 'Some expenses are still not covered. You can still approve, but they won’t be in the budget.' : 'Everything is covered. Both partners approve to lock the budget.'
+};
+}
+}
+</script>
+</body>
+</html>

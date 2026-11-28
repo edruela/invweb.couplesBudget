@@ -1,0 +1,333 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step 2 · Planning board</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="min-height: 1300px; background: #F6F7F9; font-family: Inter, system-ui, sans-serif; color: #18202C">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+<div style="max-width: 1360px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #18202C; font-weight: 700; font-size: 17px">
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="11" cy="14" r="8" stroke="#1D4ED8" stroke-width="2.2"></circle><circle cx="17" cy="14" r="8" stroke="#15803D" stroke-width="2.2"></circle></svg>
+Couples Budget</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a href="Main.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Dashboard</a>
+<a href="Settings.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Family settings</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; color: #4A5361">
+<span>Rivera family · 2027</span>
+<span style="display: flex; align-items: center; gap: 8px; color: #18202C; font-weight: 600"><span style="width: 32px; height: 32px; border-radius: 50%; background: #1D4ED8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">D</span>Daniel</span>
+</div>
+</div>
+</header>
+<main style="max-width: 1360px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 20px">
+<nav aria-label="Budget steps" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 600">
+<a href="Commit.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #E7F4EC; color: #15803D; text-decoration: none">1 · Commit ✓</a>
+<a href="Board.dc.html" aria-current="step" style="padding: 10px 14px; border-radius: 999px; background: #1D4ED8; color: #FFFFFF; text-decoration: none">2 · Plan on board</a>
+<a href="Review.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E6EB; color: #4A5361; text-decoration: none">3 · Joint review</a>
+<a href="Final.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E6EB; color: #4A5361; text-decoration: none">4 · Final budget</a>
+</nav>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 480px">
+<h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Choose the expenses you'll cover</h1>
+<p style="margin: 0; font-size: 16px; color: #4A5361">Drag a card from the backlog into the matching bucket, or use its Add button. Cards Maria has taken are greyed out.</p>
+</div>
+<div style="display: flex; gap: 10px; align-items: center; padding: 10px 14px; border-radius: 10px; background: #FFFFFF; border: 1px solid #E3E6EB; font-size: 14px; color: #4A5361">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="flex: none"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"></rect><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.6"></path></svg>
+<span>Maria can't see your amounts until the joint review</span>
+</div>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 16px; align-items: start">
+<sc-for list="{{ lanes }}" as="lane" hint-placeholder-count="3">
+<section aria-label="{{ lane.title }}" onDragOver="{{ lane.over }}" onDragLeave="{{ lane.leave }}" onDrop="{{ lane.drop }}" style="border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 12px; min-height: 560px; border: {{ lane.border }}; background: {{ lane.bg }}">
+<div style="display: flex; flex-direction: column; gap: 10px">
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px">
+<h2 style="margin: 0; font-size: 17px; font-weight: 700">{{ lane.title }}</h2>
+<span style="font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #EAEDF2; color: #4A5361">{{ lane.count }}</span>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A5361; line-height: 1.45">{{ lane.desc }}</p>
+<sc-if value="{{ lane.hasMeter }}" hint-placeholder-val="{{ true }}">
+<div style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px">
+<div style="display: flex; justify-content: space-between; font-size: 14px"><span><span style="font-weight: 700">{{ lane.meter.usedLabel }}</span> of {{ lane.meter.capLabel }}</span><span style="font-weight: 600; color: {{ lane.meter.statusColor }}">{{ lane.meter.status }}</span></div>
+<div role="progressbar" aria-label="{{ lane.title }} budget used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ lane.meter.pct }}" style="height: 8px; border-radius: 4px; background: #EAEDF2; overflow: hidden"><div style="height: 8px; border-radius: 4px; width: {{ lane.meter.pct }}%; background: {{ lane.meter.color }}"></div></div>
+</div>
+</sc-if>
+</div>
+<div style="display: flex; flex-direction: column; gap: 8px">
+<sc-for list="{{ lane.cards }}" as="c" hint-placeholder-count="4">
+<sc-if value="{{ c.available }}" hint-placeholder-val="{{ true }}">
+<div draggable="true" onDragStart="{{ c.dragStart }}" onDragEnd="{{ c.dragEnd }}" style="background: #FFFFFF; border: 1px solid #DCE1E8; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; cursor: grab; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.06)">
+<div style="display: flex; justify-content: space-between; gap: 10px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-weight: 600; font-size: 15px">{{ c.name }}</span>
+<span style="font-size: 12px; color: #4A5361">{{ c.cat }} · {{ c.sub }}</span>
+</div>
+<span style="font-weight: 700; font-size: 15px; white-space: nowrap">{{ c.amountLabel }}</span>
+</div>
+<div style="display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="display: flex; gap: 8px; align-items: center">
+<sc-if value="{{ c.isNew }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #FDF3E7; color: #9A3F07; text-transform: uppercase; letter-spacing: 0.04em">New</span></sc-if>
+<span style="font-size: 12px; color: {{ c.trendColor }}">{{ c.trend }}</span>
+</span>
+<sc-if value="{{ c.inBacklog }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ c.add }}" style="min-height: 36px; padding: 0 12px; border: 1px solid #C7D3F5; border-radius: 8px; background: #E8EEFC; color: #1D4ED8; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">{{ c.addLabel }}</button>
+</sc-if>
+<sc-if value="{{ c.inLane }}" hint-placeholder-val="{{ false }}">
+<button type="button" aria-label="{{ c.returnLabel }}" onClick="{{ c.back }}" style="min-height: 36px; padding: 0 12px; border: 1px solid #DCE1E8; border-radius: 8px; background: #FFFFFF; color: #4A5361; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer">Return</button>
+</sc-if>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ c.taken }}" hint-placeholder-val="{{ false }}">
+<div aria-disabled="true" title="Already covered by Maria" style="background: #EEF0F3; border: 1px dashed #C3CAD4; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; cursor: not-allowed">
+<div style="display: flex; justify-content: space-between; gap: 10px; align-items: flex-start">
+<div style="display: flex; flex-direction: column; gap: 2px; min-width: 0">
+<span style="font-weight: 600; font-size: 15px; color: #4A5361; text-decoration: line-through; text-decoration-color: #A3ACB9">{{ c.name }}</span>
+<span style="font-size: 12px; color: #5B6472">{{ c.cat }} · {{ c.bucketLabel }}</span>
+</div>
+<span style="font-weight: 600; font-size: 15px; color: #5B6472; white-space: nowrap">{{ c.amountLabel }}</span>
+</div>
+<span style="display: flex; gap: 8px; align-items: center">
+<span style="display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #E7F4EC; color: #166534">
+<svg width="12" height="12" viewBox="0 0 16 16" fill="none" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.8"></rect><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.8"></path></svg>
+Taken by Maria</span>
+<sc-if value="{{ c.isNew }}" hint-placeholder-val="{{ false }}"><span style="font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: #FDF3E7; color: #9A3F07; text-transform: uppercase; letter-spacing: 0.04em">New</span></sc-if>
+</span>
+</div>
+</sc-if>
+</sc-for>
+<sc-if value="{{ lane.empty }}" hint-placeholder-val="{{ false }}">
+<div style="border: 2px dashed #CBD2DB; border-radius: 10px; padding: 28px 12px; text-align: center; font-size: 14px; color: #4A5361">Drop a card here</div>
+</sc-if>
+</div>
+<sc-if value="{{ lane.isAdding }}" hint-placeholder-val="{{ false }}">
+<div style="background: #FFFFFF; border: 1px solid #C7D3F5; border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 10px">
+<span style="font-size: 14px; font-weight: 700">New expense</span>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="name-{{ lane.id }}" style="font-size: 13px; font-weight: 600">Description</label>
+<input id="name-{{ lane.id }}" type="text" placeholder="e.g. Piano lessons" value="{{ lane.draftName }}" onChange="{{ lane.onName }}" style="height: 40px; padding: 0 10px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px">
+</div>
+<sc-if value="{{ lane.isBacklog }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="bucket-{{ lane.id }}" style="font-size: 13px; font-weight: 600">Bucket</label>
+<select id="bucket-{{ lane.id }}" value="{{ lane.draftBucket }}" onChange="{{ lane.onBucket }}" style="height: 40px; padding: 0 8px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px; background: #FFFFFF">
+<option value="regular">Regular (monthly)</option>
+<option value="special">Special project (annual)</option>
+</select>
+</div>
+</sc-if>
+<div style="display: flex; flex-direction: column; gap: 4px">
+<label for="amt-{{ lane.id }}" style="font-size: 13px; font-weight: 600">{{ lane.amountHint }}</label>
+<input id="amt-{{ lane.id }}" type="number" min="0" placeholder="0" value="{{ lane.draftAmount }}" onChange="{{ lane.onAmount }}" style="height: 40px; padding: 0 10px; border: 1px solid #CBD2DB; border-radius: 8px; font: inherit; font-size: 14px">
+</div>
+<sc-if value="{{ lane.hasError }}" hint-placeholder-val="{{ false }}"><span role="alert" style="font-size: 13px; color: #B91C1C">{{ lane.error }}</span></sc-if>
+<div style="display: flex; gap: 8px">
+<button type="button" onClick="{{ lane.saveAdd }}" style="min-height: 40px; padding: 0 14px; border: none; border-radius: 8px; background: #1D4ED8; color: #FFFFFF; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Add card</button>
+<button type="button" onClick="{{ lane.cancelAdd }}" style="min-height: 40px; padding: 0 14px; border: 1px solid #DCE1E8; border-radius: 8px; background: #FFFFFF; color: #4A5361; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Cancel</button>
+</div>
+</div>
+</sc-if>
+<sc-if value="{{ lane.notAdding }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ lane.openAdd }}" style="min-height: 44px; border: 1px dashed #A9B3C1; border-radius: 10px; background: transparent; color: #4A5361; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">+ Add expense</button>
+</sc-if>
+</section>
+</sc-for>
+</div>
+<section style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 20px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<sc-if value="{{ notSubmitted }}" hint-placeholder-val="{{ true }}">
+<p style="margin: 0; font-size: 15px; color: #4A5361; flex: 1 1 360px">When you're happy with your choices, submit your board. Anything nobody picks shows up as "not covered" in the joint review.</p>
+<button type="button" onClick="{{ submit }}" style="height: 48px; padding: 0 22px; border: none; border-radius: 10px; background: #1D4ED8; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer">Submit my board</button>
+</sc-if>
+<sc-if value="{{ submitted }}" hint-placeholder-val="{{ false }}">
+<p role="status" style="margin: 0; font-size: 15px; color: #15803D; font-weight: 600; flex: 1 1 360px">Board submitted. You and Maria can start the joint review.</p>
+<a href="Review.dc.html" style="height: 48px; padding: 0 22px; border-radius: 10px; background: #1D4ED8; color: #FFFFFF; font-size: 15px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Go to joint review</a>
+</sc-if>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1300}}'>
+const SEED = [
+{ id: 'mortgage', name: 'Mortgage', cat: 'Housing', bucket: 'regular', amount: 2150, prev: 2150, owner: 'me', lane: 'regular' },
+{ id: 'electricity', name: 'Electricity', cat: 'Utilities', bucket: 'regular', amount: 145, prev: 132, owner: 'me', lane: 'regular' },
+{ id: 'internet', name: 'Internet', cat: 'Utilities', bucket: 'regular', amount: 80, prev: 75, owner: 'me', lane: 'regular' },
+{ id: 'carloan', name: 'Car loan', cat: 'Transport', bucket: 'regular', amount: 410, prev: 410, owner: 'me', lane: 'regular' },
+{ id: 'proptax', name: 'Property tax', cat: 'Housing', bucket: 'special', amount: 4600, owner: 'me', lane: 'special' },
+{ id: 'water', name: 'Water & sewer', cat: 'Utilities', bucket: 'regular', amount: 62, prev: 58, owner: null, lane: 'backlog' },
+{ id: 'carins', name: 'Car insurance', cat: 'Insurance', bucket: 'regular', amount: 168, prev: 155, owner: null, lane: 'backlog' },
+{ id: 'fuel', name: 'Fuel', cat: 'Transport', bucket: 'regular', amount: 240, prev: 265, owner: null, lane: 'backlog' },
+{ id: 'homeins', name: 'Home insurance', cat: 'Insurance', bucket: 'regular', amount: 125, prev: 118, owner: null, lane: 'backlog' },
+{ id: 'heating', name: 'Gas heating', cat: 'Utilities', bucket: 'regular', amount: 88, prev: 96, owner: null, lane: 'backlog' },
+{ id: 'gym', name: 'Gym membership', cat: 'Health', bucket: 'regular', amount: 90, prev: 90, owner: null, lane: 'backlog' },
+{ id: 'dining', name: 'Dining out', cat: 'Food', bucket: 'regular', amount: 310, prev: 340, owner: null, lane: 'backlog' },
+{ id: 'pets', name: 'Pet care', cat: 'Pets', bucket: 'regular', amount: 95, prev: 85, owner: null, lane: 'backlog' },
+{ id: 'repairs', name: 'Home repairs', cat: 'Housing', bucket: 'special', amount: 3200, owner: null, lane: 'backlog' },
+{ id: 'carmaint', name: 'Car maintenance', cat: 'Transport', bucket: 'special', amount: 1400, owner: null, lane: 'backlog' },
+{ id: 'medical', name: 'Medical & dental', cat: 'Health', bucket: 'special', amount: 1500, owner: null, lane: 'backlog' },
+{ id: 'mobile', name: 'Mobile phones', cat: 'Utilities', bucket: 'regular', amount: 110, prev: 110, owner: 'partner', lane: 'backlog' },
+{ id: 'groceries', name: 'Groceries', cat: 'Food', bucket: 'regular', amount: 920, prev: 860, owner: 'partner', lane: 'backlog' },
+{ id: 'health', name: 'Health insurance', cat: 'Insurance', bucket: 'regular', amount: 640, prev: 600, owner: 'partner', lane: 'backlog' },
+{ id: 'streaming', name: 'Streaming subscriptions', cat: 'Leisure', bucket: 'regular', amount: 48, prev: 42, owner: 'partner', lane: 'backlog' },
+{ id: 'tuition', name: 'School tuition', cat: 'Kids', bucket: 'regular', amount: 850, prev: 820, owner: 'partner', lane: 'backlog' },
+{ id: 'childcare', name: 'After-school care', cat: 'Kids', bucket: 'regular', amount: 380, prev: 360, owner: 'partner', lane: 'backlog' },
+{ id: 'holiday', name: 'Summer holiday', cat: 'Travel', bucket: 'special', amount: 6500, owner: 'partner', lane: 'backlog' },
+{ id: 'gifts', name: 'Holiday gifts', cat: 'Family', bucket: 'special', amount: 1800, owner: 'partner', lane: 'backlog' },
+{ id: 'school', name: 'Back-to-school', cat: 'Kids', bucket: 'special', amount: 900, owner: 'partner', lane: 'backlog' },
+{ id: 'kitchen', name: 'Kitchen renovation', cat: 'Housing', bucket: 'special', amount: 7500, owner: 'partner', lane: 'backlog', isNew: true }
+];
+const COMMIT = { regular: 4500, special: 8000 };
+const fmt = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
+class Component extends DCLogic {
+cards() { return (this.state && this.state.cards) || SEED; }
+validFor(laneId) {
+const d = this.drag;
+if (!d) return false;
+if (laneId === d.lane) return false;
+if (laneId === 'backlog') return true;
+return laneId === d.bucket;
+}
+move(id, laneId) {
+const cards = this.cards().map((c) => {
+if (c.id !== id || c.owner === 'partner') return c;
+if (laneId === 'backlog') return Object.assign({}, c, { lane: 'backlog', owner: null });
+if (laneId === c.bucket) return Object.assign({}, c, { lane: laneId, owner: 'me' });
+return c;
+});
+this.setState({ cards });
+}
+onDragStart(e, c) {
+this.drag = { id: c.id, bucket: c.bucket, lane: c.lane };
+try { e.dataTransfer.setData('text/plain', c.id); e.dataTransfer.effectAllowed = 'move'; } catch (err) {}
+setTimeout(() => this.setState({ dragging: c.id }), 0);
+}
+onDragEnd() {
+this.drag = null;
+this.setState({ dragging: null, overLane: null });
+}
+saveAdd(laneId) {
+const s = this.state || {};
+const name = (s.draftName || '').trim();
+const amount = parseFloat(s.draftAmount);
+if (!name || !(amount > 0)) { this.setState({ error: 'Add a description and a value above 0.' }); return; }
+const bucket = laneId === 'backlog' ? (s.draftBucket || 'regular') : laneId;
+const seq = (s.seq || 0) + 1;
+const card = { id: 'new' + seq, name, cat: 'Added', bucket, amount, owner: laneId === 'backlog' ? null : 'me', lane: laneId, isNew: true };
+this.setState({ cards: this.cards().concat([card]), seq, adding: null, draftName: '', draftAmount: '', error: '' });
+}
+renderVals() {
+const s = this.state || {};
+const cards = this.cards();
+const dragging = s.dragging || null;
+const overLane = s.overLane || null;
+const adding = s.adding || null;
+const mk = (c) => {
+const taken = c.owner === 'partner';
+const per = c.bucket === 'regular' ? '/mo' : '/yr';
+let trend = '';
+let trendColor = '#4A5361';
+if (c.isNew) { trend = 'Added for 2027'; }
+else if (c.bucket === 'regular') {
+const d = Math.round((c.amount - c.prev) / c.prev * 100);
+if (d > 0) { trend = '↑ ' + d + '% vs 2025'; trendColor = '#B45309'; }
+else if (d < 0) { trend = '↓ ' + Math.abs(d) + '% vs 2025'; trendColor = '#15803D'; }
+else { trend = 'Same as 2025'; }
+} else { trend = 'From the import'; }
+return Object.assign({}, c, {
+taken, available: !taken, isNew: !!c.isNew,
+amountLabel: fmt(c.amount) + per,
+sub: c.bucket === 'regular' ? (c.isNew ? 'Monthly' : 'Avg per month, 2026') : (c.isNew ? 'Annual' : 'Per year, 2026'),
+bucketLabel: c.bucket === 'regular' ? 'Regular' : 'Special project',
+trend, trendColor,
+inBacklog: c.lane === 'backlog' && !taken,
+inLane: c.lane !== 'backlog',
+addLabel: c.bucket === 'regular' ? 'Add to Regular' : 'Add to Special',
+returnLabel: 'Return ' + c.name + ' to backlog',
+add: () => this.move(c.id, c.bucket),
+back: () => this.move(c.id, 'backlog'),
+dragStart: (e) => this.onDragStart(e, c),
+dragEnd: () => this.onDragEnd()
+});
+};
+const mine = cards.filter((c) => c.owner === 'me');
+const meter = (b) => {
+const used = mine.filter((c) => c.lane === b).reduce((a, c) => a + c.amount, 0);
+const cap = COMMIT[b];
+const ratio = used / cap;
+const over = used > cap;
+const near = !over && ratio >= 0.85;
+return {
+usedLabel: fmt(used),
+capLabel: fmt(cap) + (b === 'regular' ? '/mo' : '/yr'),
+pct: Math.min(100, Math.round(ratio * 100)),
+color: over ? '#B91C1C' : near ? '#B45309' : '#1D4ED8',
+status: over ? fmt(used - cap) + ' over' : fmt(cap - used) + ' left',
+statusColor: over ? '#B91C1C' : near ? '#B45309' : '#4A5361'
+};
+};
+const defs = [
+{ id: 'backlog', title: 'Backlog', desc: 'Imported from your finance system, by category and subcategory, plus anything new.' },
+{ id: 'regular', title: 'Regular expenses', desc: 'You pay these each month from your $4,500/mo regular bucket.' },
+{ id: 'special', title: 'Special projects', desc: 'You pay these once a year from your $8,000/yr special bucket.' }
+];
+const lanes = defs.map((L) => {
+let list;
+if (L.id === 'backlog') {
+list = cards.filter((c) => c.lane === 'backlog');
+list = list.filter((c) => c.owner !== 'partner').concat(list.filter((c) => c.owner === 'partner'));
+} else {
+list = cards.filter((c) => c.owner === 'me' && c.lane === L.id);
+}
+const valid = !!dragging && this.validFor(L.id);
+const isOver = valid && overLane === L.id;
+const avail = list.filter((c) => c.owner !== 'partner').length;
+return {
+id: L.id, title: L.title, desc: L.desc,
+isBacklog: L.id === 'backlog',
+hasMeter: L.id !== 'backlog',
+meter: L.id === 'backlog' ? {} : meter(L.id),
+count: L.id === 'backlog' ? avail + ' available' : list.length + (list.length === 1 ? ' card' : ' cards'),
+cards: list.map(mk),
+empty: list.length === 0,
+border: isOver ? '2px dashed #1D4ED8' : valid ? '2px dashed #93A9E8' : '2px solid transparent',
+bg: isOver ? '#E8EEFC' : L.id === 'backlog' ? '#EAEDF2' : '#FFFFFF',
+over: (e) => { if (this.validFor(L.id)) { e.preventDefault(); if ((this.state || {}).overLane !== L.id) this.setState({ overLane: L.id }); } },
+leave: () => {},
+drop: (e) => { e.preventDefault(); const d = this.drag; if (d && this.validFor(L.id)) this.move(d.id, L.id); this.drag = null; this.setState({ dragging: null, overLane: null }); },
+isAdding: adding === L.id,
+notAdding: adding !== L.id,
+draftName: s.draftName || '',
+draftAmount: s.draftAmount || '',
+draftBucket: s.draftBucket || 'regular',
+amountHint: L.id === 'regular' ? 'Value per month ($)' : L.id === 'special' ? 'Value per year ($)' : ((s.draftBucket || 'regular') === 'regular' ? 'Value per month ($)' : 'Value per year ($)'),
+error: s.error || '',
+hasError: adding === L.id && !!s.error,
+openAdd: () => this.setState({ adding: L.id, draftName: '', draftAmount: '', draftBucket: 'regular', error: '' }),
+cancelAdd: () => this.setState({ adding: null, error: '' }),
+onName: (e) => this.setState({ draftName: e.target.value }),
+onAmount: (e) => this.setState({ draftAmount: e.target.value }),
+onBucket: (e) => this.setState({ draftBucket: e.target.value }),
+saveAdd: () => this.saveAdd(L.id)
+};
+});
+return {
+lanes,
+submitted: !!s.submitted,
+notSubmitted: !s.submitted,
+submit: () => this.setState({ submitted: true })
+};
+}
+}
+</script>
+</body>
+</html>

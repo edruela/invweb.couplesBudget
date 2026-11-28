@@ -1,0 +1,331 @@
+{
+  "common": {
+    "appName": "Couples Budget",
+    "perMonth": "/mo",
+    "perYear": "/yr",
+    "you": "{name} (you)",
+    "familyYear": "{family} · {year}",
+    "saving": "Saving…"
+  },
+  "metadata": {
+    "title": "Couples Budget",
+    "description": "Plan your household budget for the year, together."
+  },
+  "errors": {
+    "not_member": "You're not part of a family yet.",
+    "invalid_input": "Please check the highlighted fields and try again.",
+    "already_in_family": "You already belong to a family.",
+    "not_owner": "Only the family owner can do this.",
+    "family_full": "This family already has two partners.",
+    "invite_self": "You can't invite yourself. Enter your partner's email address.",
+    "invite_not_found": "This invite link isn't valid. It may have been replaced by a newer invite.",
+    "invite_expired": "This invite has expired. Ask your partner to send a new one.",
+    "invite_used": "This invite has already been used.",
+    "invite_wrong_email": "This invite is for a different email address.",
+    "unexpected": "Something went wrong. Please try again.",
+    "no_budget_year": "Your family doesn't have a budget year yet.",
+    "import_closed": "Importing is closed: the joint review has started. Changes are now made together in the review.",
+    "commitment_submitted": "Your commitment is submitted and locked. You can adjust it together in the joint review.",
+    "commitment_closed": "The joint review has started. Commitments are adjusted together in the review."
+  },
+  "signIn": {
+    "title": "Sign in to Couples Budget",
+    "intro": "Plan your household budget together. We'll email you a link to sign in, no password needed.",
+    "emailLabel": "Email address",
+    "submit": "Email me a sign-in link",
+    "error": "We couldn't send the sign-in link. Check the email address and try again.",
+    "invalidEmail": "Enter a valid email address."
+  },
+  "checkEmail": {
+    "title": "Check your email",
+    "body": "We've sent you a sign-in link. It's valid for 24 hours.",
+    "devHint": "Running locally? The link is printed in the terminal where the app is running.",
+    "back": "Use a different email address"
+  },
+  "nav": {
+    "label": "Main",
+    "dashboard": "Dashboard",
+    "settings": "Family settings",
+    "signOut": "Sign out",
+    "import": "Import expenses"
+  },
+  "onboarding": {
+    "title": "Create your family",
+    "intro": "You'll be the family owner. Next, you can invite your partner by email.",
+    "invitedHint": "Were you invited by your partner? Open the link in the invite email instead.",
+    "yourName": "Your name",
+    "familyName": "Family name",
+    "familyNamePlaceholder": "For example, Rivera family",
+    "currency": "Currency",
+    "year": "Budget year",
+    "submit": "Create family"
+  },
+  "invite": {
+    "title": "Join {family}",
+    "body": "{inviter} invited you to plan your household budget together.",
+    "forEmail": "This invite is for {email}.",
+    "signInToAccept": "Sign in to accept",
+    "yourName": "Your name",
+    "accept": "Join the family",
+    "signedInAs": "You're signed in as {email}.",
+    "useOtherAccount": "Sign out and use another email",
+    "toDashboard": "Go to your dashboard",
+    "notFoundTitle": "Invite not found"
+  },
+  "dashboard": {
+    "title": "Your {year} family budget",
+    "noYear": "Your family budget",
+    "intro": "Plan on your own first, then sit down together for the joint review.",
+    "invitePartnerTitle": "Invite your partner",
+    "invitePartnerBody": "Planning works best together. Invite your partner from Family settings.",
+    "invitePartnerLink": "Invite your partner",
+    "expensesTitle": "Expenses imported",
+    "expensesSummary": "{count, plural, one {# expense} other {# expenses}} from {file} · {regular}/mo regular · {special}/yr special projects",
+    "expensesSummaryNoFile": "{count, plural, one {# expense} other {# expenses}} · {regular}/mo regular · {special}/yr special projects",
+    "noExpensesTitle": "No expenses yet",
+    "noExpensesBody": "One of you imports the expense file from your finance system. Then you can both plan on the board.",
+    "progress": "Progress",
+    "partners": "Partners",
+    "steps": {
+      "1": {
+        "kicker": "Step 1 · On your own",
+        "title": "Commit contributions"
+      },
+      "2": {
+        "kicker": "Step 2 · On your own",
+        "title": "Plan expenses on the board"
+      },
+      "3": {
+        "kicker": "Step 3 · Together",
+        "title": "Joint review"
+      },
+      "4": {
+        "kicker": "Step 4 · Together",
+        "title": "Final budget"
+      }
+    },
+    "stepState": {
+      "done": "Done",
+      "current": "Current step",
+      "upcoming": "Not started yet"
+    },
+    "stepNote": {
+      "waitingForImport": "Opens after the import",
+      "bothSubmitted": "Both submitted",
+      "someSubmitted": "{count} of 2 submitted",
+      "notStarted": "Not started",
+      "inProgress": "In progress",
+      "opensWhenBothSubmit": "Opens when both submit",
+      "inReview": "In progress",
+      "approved": "Approved"
+    },
+    "stage": {
+      "notJoined": "Hasn't joined yet",
+      "notStarted": "Not started",
+      "committing": "Working on contributions",
+      "commitmentSubmitted": "Contributions submitted",
+      "planning": "Planning on the board",
+      "boardSubmitted": "Board submitted",
+      "inReview": "In the joint review",
+      "approvedReview": "Approved the budget",
+      "approved": "Budget approved"
+    },
+    "regularBucket": "Regular bucket",
+    "specialBucket": "Special projects",
+    "noAmountsYet": "You haven't set your contributions yet.",
+    "partnerPrivate": "{name}'s amounts stay private until the joint review. On your board you'll see the expenses {name} has already taken, greyed out.",
+    "takenCount": "{count, plural, =0 {No expenses taken yet} one {# expense taken} other {# expenses taken}}",
+    "waitingForPartner": "Waiting for your partner",
+    "waitingForPartnerBody": "Once your partner accepts the invite, you'll see their progress here.",
+    "importLink": "Import expenses",
+    "importAgainLink": "Import again",
+    "commitCta": "Commit contributions",
+    "continueCommitCta": "Continue your contributions"
+  },
+  "settings": {
+    "title": "Family settings",
+    "intro": "These settings apply to the whole family. Both partners see the same currency and language.",
+    "general": "General",
+    "familyName": "Family name",
+    "currency": "Currency",
+    "currencyOption": "{name} ({symbol})",
+    "currencyHint": "Currency only changes how amounts are shown. Amounts are never converted.",
+    "example": "Example: {sample}",
+    "language": "Language",
+    "comingSoon": "{language} (coming soon)",
+    "languageHint": "Dates and numbers follow the family language.",
+    "languages": {
+      "en": "English",
+      "es": "Español",
+      "fr": "Français",
+      "it": "Italiano"
+    },
+    "save": "Save settings",
+    "saved": "Saved for both partners",
+    "partnersTitle": "Partners",
+    "partnersIntro": "A family has two partners. Your data is only visible to members of this family.",
+    "roleOwner": "Family owner",
+    "rolePartner": "Joined",
+    "inviteTitle": "Invite your partner",
+    "inviteIntro": "We'll email your partner a link to join. The link works for 7 days.",
+    "inviteEmail": "Partner's email address",
+    "inviteSubmit": "Send invite",
+    "inviteSent": "Invite sent to {email}",
+    "inviteExpires": "The link works until {date}.",
+    "inviteResend": "Send a new link",
+    "inviteCancel": "Cancel invite",
+    "inviteCancelled": "Invite cancelled",
+    "inviteOwnerOnly": "Only the family owner can invite a partner.",
+    "waitingForPartner": "Your partner hasn't joined yet."
+  },
+  "email": {
+    "signIn": {
+      "subject": "Your sign-in link for Couples Budget",
+      "text": "Use this link to sign in to Couples Budget:\n\n{url}\n\nIf you didn't ask for it, you can ignore this email."
+    },
+    "invite": {
+      "subject": "{inviter} invited you to Couples Budget",
+      "text": "{inviter} invited you to join {family} on Couples Budget and plan your household budget together.\n\nAccept the invite here (valid for 7 days):\n\n{url}\n\nIf you weren't expecting this, you can ignore this email."
+    }
+  },
+  "import": {
+    "kicker": "Setup · before Step 2",
+    "title": "Import expenses for {year}",
+    "intro": "Upload the file from your finance system. Each category and subcategory becomes a card in both partners' backlog.",
+    "uploadTitle": "Upload your expenses file",
+    "uploadBody": "CSV file with a header row, saved with UTF-8 encoding. Reconciliation is already done in your finance system.",
+    "chooseFile": "Choose CSV file",
+    "downloadTemplate": "Download the template",
+    "reading": "Checking your file…",
+    "tooLarge": "That file is too large. The limit is {size} KB.",
+    "readError": "Couldn't read that file. Try exporting it again as CSV.",
+    "formatTitle": "File format",
+    "required": "Required",
+    "optional": "Optional",
+    "columns": {
+      "category": "Category name, for example Housing",
+      "subcategory": "Subcategory name, unique within its category, for example Mortgage",
+      "bucket": "regular (monthly) or special (annual)",
+      "amount": "Above 0: average per month for regular, total per year for special",
+      "previous_amount": "Same unit, for the year before. Shows the trend on each card"
+    },
+    "formatNotes": "Save the file as CSV with UTF-8 encoding. Column names can be in any case. Currency symbols and thousands separators are fine, for example \"$2,150.00\".",
+    "exampleRow": "Example row:",
+    "chooseAnother": "Choose another file",
+    "tiles": {
+      "ready": "Ready to import",
+      "regular": "Regular expenses",
+      "special": "Special projects",
+      "needsFixing": "Needs fixing"
+    },
+    "fileProblems": {
+      "empty_file": "The file is empty.",
+      "missing_columns": "Missing columns: {columns}. Check the header row.",
+      "unsupported_encoding": "This file format isn't supported. Save or export the file as CSV with UTF-8 encoding and upload it again."
+    },
+    "skippedTitle": "{count, plural, one {# row will be skipped} other {# rows will be skipped}}",
+    "skippedLine": "Line {line} · {label}",
+    "skippedHint": "Fix these in your finance system and upload again, or import the rest now.",
+    "problems": {
+      "missing_value": "{column} is missing.",
+      "unknown_bucket": "Bucket must be \"regular\" or \"special\" (found \"{value}\").",
+      "amount_not_above_zero": "Amount must be a number above 0 (found \"{value}\").",
+      "previous_amount_not_a_number": "previous_amount must be a number (found \"{value}\").",
+      "duplicate": "Repeats line {line}.",
+      "matches_manual_expense": "Already added by hand. An import never changes expenses added by hand."
+    },
+    "unknownName": "?",
+    "mergeTitle": "Compared with the expenses you already have",
+    "mergeSummary": "{added} new · {updated} updated · {unchanged} unchanged",
+    "mergeKeep": "Updated expenses stay with whoever took them.",
+    "missingTitle": "{count, plural, one {# expense isn't in this file} other {# expenses aren't in this file}}",
+    "missingBody": "They stay in your budget, flagged as missing from the import so you can decide about them in the joint review.",
+    "table": {
+      "caption": "Expenses in this file, grouped by category",
+      "name": "Category › Subcategory",
+      "bucket": "Bucket",
+      "amount": "Amount",
+      "previous": "Previous",
+      "trend": "Trend",
+      "change": "Change"
+    },
+    "bucket": {
+      "regular": "Regular",
+      "special": "Special"
+    },
+    "trendUp": "↑ {percent}%",
+    "trendDown": "↓ {percent}%",
+    "trendUpLabel": "Up {percent}% on last year",
+    "trendDownLabel": "Down {percent}% on last year",
+    "trendSame": "Same",
+    "trendNone": "No previous value",
+    "change": {
+      "new": "New",
+      "updated": "Updated",
+      "unchanged": "No change",
+      "restored": "Back again"
+    },
+    "groupCount": "({count})",
+    "currencyNote": "Both partners will see these cards in their backlog. Amounts are shown in {currency}, the family currency.",
+    "confirm": "{count, plural, one {Import # expense} other {Import # expenses}}",
+    "confirming": "Importing…",
+    "nothingToImport": "There's nothing to import from this file. Fix the rows above and upload it again.",
+    "doneTitle": "{count, plural, one {# expense is in the backlog} other {# expenses are in the backlog}}",
+    "doneBody": "{regular}/mo regular and {special}/yr special projects, ready for both of you to plan.",
+    "doneChanges": "{added} new · {updated} updated · {missing} flagged as missing · {skipped} skipped",
+    "toDashboard": "Go to the dashboard",
+    "uploadCorrected": "Upload a corrected file",
+    "closedTitle": "Importing is closed",
+    "history": "Last import: {file}, {date}"
+  },
+  "stepNav": {
+    "label": "Budget steps",
+    "1": "1 · Commit",
+    "2": "2 · Plan on board",
+    "3": "3 · Joint review",
+    "4": "4 · Final budget",
+    "current": "current step"
+  },
+  "commit": {
+    "kicker": "Step 1 · Commit contributions",
+    "title": "How much will you put in for {year}?",
+    "intro": "Set your own contribution to each bucket. You'll use it to pick expenses on the next step.",
+    "status": {
+      "none": "Not started",
+      "draft": "Draft",
+      "submitted": "Submitted"
+    },
+    "privacy": "{partner} won't see these amounts until the joint review.",
+    "privacyNoPartner": "Your partner won't see these amounts until the joint review.",
+    "partnerStatus": {
+      "none": "{partner} hasn't started yet.",
+      "draft": "{partner} is working on their contribution.",
+      "submitted": "{partner} has submitted their contribution."
+    },
+    "regularTitle": "Regular bucket",
+    "regularBody": "A monthly amount for recurring expenses like housing, utilities and groceries.",
+    "monthlyLabel": "Monthly contribution",
+    "perMonth": "/ month",
+    "regularYear": "× 12 months = {amount} / year",
+    "specialTitle": "Special projects bucket",
+    "specialBody": "A yearly amount for one-off or larger items like holidays, repairs and gifts.",
+    "annualLabel": "Annual contribution",
+    "perYear": "/ year",
+    "rolloverNote": "Unused regular budget can roll in at the joint review.",
+    "totalTitle": "Your total commitment for {year}",
+    "totalBreakdown": "{regular} regular + {special} special projects",
+    "saveDraft": "Save draft",
+    "submit": "Submit commitment",
+    "submitNote": "Once you submit, your amounts are locked. You can adjust them together in the joint review.",
+    "draftSaved": "Draft saved",
+    "submitted": "Submitted. Your amounts are locked until the joint review, where you can adjust them together.",
+    "next": "Next: plan expenses",
+    "fieldErrors": {
+      "required": "Enter an amount, or 0.",
+      "not_a_number": "Enter a number, for example 4,500.",
+      "negative": "The amount can't be negative.",
+      "too_large": "That amount is too large.",
+      "both_zero": "Put in an amount for at least one bucket."
+    }
+  }
+}
