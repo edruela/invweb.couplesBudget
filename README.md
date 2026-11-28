@@ -23,3 +23,12 @@ npm run lint && npm run typecheck && npm test && npm run test:e2e
 ```
 
 See `CLAUDE.md` for the domain rules and `docs/` for requirements and the build plan.
+
+## License
+
+Couples Budget is free software, licensed under the [GNU Affero General Public License v3.0 only](LICENSE)
+(AGPL-3.0-only). If you run a modified version as a network service, you must offer its source
+code to its users. The hosted service adds premium features from a separate proprietary package;
+see [docs/open-core.md](docs/open-core.md). Contributions are welcome under the [CLA](CLA.md);
+see [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in
+[SECURITY.md](SECURITY.md).
