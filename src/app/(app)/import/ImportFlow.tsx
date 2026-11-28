@@ -112,7 +112,10 @@ export function ImportFlow(props: {
           })}
         </p>
         <div className="mt-2 flex flex-wrap gap-3">
-          <Link href="/dashboard" className={buttonClass.primary}>
+          <Link href="/board" className={buttonClass.primary}>
+            {t("toBoard")}
+          </Link>
+          <Link href="/dashboard" className={buttonClass.secondary}>
             {t("toDashboard")}
           </Link>
           <button

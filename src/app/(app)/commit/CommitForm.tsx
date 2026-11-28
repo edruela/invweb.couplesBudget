@@ -172,7 +172,7 @@ export function CommitForm(props: {
           <p role="status" className="font-medium text-partner-b">
             {props.lockReason === "commitment_closed" ? te("commitment_closed") : t("submitted")}
           </p>
-          <Link href="/dashboard" className={buttonClass.primary}>
+          <Link href="/board" className={buttonClass.primary}>
             {t("next")}
           </Link>
         </div>

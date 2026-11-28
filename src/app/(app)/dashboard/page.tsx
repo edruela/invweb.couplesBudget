@@ -81,7 +81,13 @@ export default async function DashboardPage() {
             <StepItem
               key={step.number}
               step={step}
-              href={step.number === 1 && stepOneOpen ? "/commit" : undefined}
+              href={
+                step.number === 1 && stepOneOpen
+                  ? "/commit"
+                  : step.number === 2 && dashboard.status === "planning"
+                    ? "/board"
+                    : undefined
+              }
             />
           ))}
         </ol>

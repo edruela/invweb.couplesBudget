@@ -26,7 +26,15 @@
     "no_budget_year": "Your family doesn't have a budget year yet.",
     "import_closed": "Importing is closed: the joint review has started. Changes are now made together in the review.",
     "commitment_submitted": "Your commitment is submitted and locked. You can adjust it together in the joint review.",
-    "commitment_closed": "The joint review has started. Commitments are adjusted together in the review."
+    "commitment_closed": "The joint review has started. Commitments are adjusted together in the review.",
+    "board_closed": "The board is closed: cards only move while you're planning. Changes are now made together in the joint review.",
+    "commitment_required": "Submit your contributions in Step 1 first. Your budget meters need them.",
+    "board_locked": "You've submitted your board, so it's locked. You can change things together in the joint review.",
+    "wrong_lane": "That card can only go into the lane that matches its bucket.",
+    "expense_taken": "Your partner took this expense first. It stays with them.",
+    "not_your_expense": "Only your partner can return this expense. You can change it together in the joint review.",
+    "expense_not_found": "That expense isn't on the board any more.",
+    "duplicate_expense": "There's already an expense with this category and subcategory."
   },
   "signIn": {
     "title": "Sign in to Couples Budget",
@@ -276,7 +284,8 @@
     "toDashboard": "Go to the dashboard",
     "uploadCorrected": "Upload a corrected file",
     "closedTitle": "Importing is closed",
-    "history": "Last import: {file}, {date}"
+    "history": "Last import: {file}, {date}",
+    "toBoard": "Plan expenses on the board"
   },
   "stepNav": {
     "label": "Budget steps",
@@ -326,6 +335,140 @@
       "negative": "The amount can't be negative.",
       "too_large": "That amount is too large.",
       "both_zero": "Put in an amount for at least one bucket."
+    }
+  },
+  "board": {
+    "kicker": "Step 2 · Plan expenses",
+    "title": "Choose the expenses you'll cover",
+    "intro": "Drag a card from the backlog into the matching bucket, or use its Add button. Cards {partner} has taken are greyed out.",
+    "introNoPartner": "Drag a card from the backlog into the matching bucket, or use its Add button.",
+    "privacy": "{partner} can't see your amounts until the joint review",
+    "privacyNoPartner": "Your partner can't see your amounts until the joint review",
+    "needCommitment": {
+      "title": "Submit your contributions first",
+      "body": "Your budget meters compare what you take with what you put in, so submit Step 1 before you plan on the board.",
+      "link": "Go to Step 1: Commit contributions"
+    },
+    "setup": {
+      "title": "No expenses to plan yet",
+      "body": "One of you imports the expense file first. Then the cards appear here for both of you.",
+      "link": "Import expenses"
+    },
+    "review": {
+      "title": "The joint review has started",
+      "body": "Your board is read-only now. You'll change things together in the joint review.",
+      "link": "Go to the joint review"
+    },
+    "lanes": {
+      "backlog": {
+        "title": "Backlog",
+        "desc": "Imported from your finance system, by category and subcategory, plus anything new."
+      },
+      "regular": {
+        "title": "Regular expenses",
+        "desc": "You pay these each month from your {amount}/mo regular bucket."
+      },
+      "special": {
+        "title": "Special projects",
+        "desc": "You pay these once a year from your {amount}/yr special bucket."
+      }
+    },
+    "countAvailable": "{count} available",
+    "countCards": "{count, plural, one {# card} other {# cards}}",
+    "empty": "Drop a card here",
+    "noMatches": "No cards match your filters.",
+    "meter": {
+      "label": "{lane} budget used",
+      "usedOf": "<b>{used}</b> of {commitment}",
+      "ok": "{amount} left",
+      "near": "Nearly full · {amount} left",
+      "over": "Over budget by {amount}"
+    },
+    "card": {
+      "name": "{category} › {subcategory}",
+      "perMonth": "{amount}/mo",
+      "perYear": "{amount}/yr",
+      "bucketRegular": "Regular · monthly",
+      "bucketSpecial": "Special project · yearly",
+      "new": "New",
+      "trendUp": "↑ {percent}% vs last year",
+      "trendDown": "↓ {percent}% vs last year",
+      "trendSame": "Same as last year",
+      "takenBy": "Taken by {name}",
+      "takenByLabel": "{name}, taken by {partner}",
+      "addRegular": "Add to Regular",
+      "addSpecial": "Add to Special",
+      "addLabel": "Add {name} to {lane}",
+      "return": "Return",
+      "returnLabel": "Return {name} to the backlog",
+      "move": "Move {name}"
+    },
+    "add": {
+      "open": "+ Add expense",
+      "openLabel": "Add an expense to {lane}",
+      "title": "New expense",
+      "category": "Category",
+      "categoryPlaceholder": "For example, Kids",
+      "subcategory": "Subcategory",
+      "subcategoryPlaceholder": "For example, Piano lessons",
+      "bucket": "Bucket",
+      "bucketRegular": "Regular (monthly)",
+      "bucketSpecial": "Special project (yearly)",
+      "amountMonthly": "Value per month",
+      "amountYearly": "Value per year",
+      "save": "Add card",
+      "saving": "Adding…",
+      "cancel": "Cancel",
+      "fieldErrors": {
+        "required": "Fill in this field.",
+        "too_long": "Keep it under 80 characters.",
+        "not_above_zero": "Enter an amount above 0, for example 120.",
+        "too_large": "That amount is too large.",
+        "duplicate": "There's already an expense with this category and subcategory."
+      }
+    },
+    "filters": {
+      "title": "Filter cards",
+      "category": "Category",
+      "allCategories": "All categories",
+      "sort": "Order",
+      "sortDefault": "By name",
+      "sortHigh": "Amount: highest first",
+      "sortLow": "Amount: lowest first",
+      "show": "Show in backlog",
+      "showAll": "All cards",
+      "showAvailable": "Available only",
+      "showTaken": "Taken only",
+      "clear": "Clear filters"
+    },
+    "submit": {
+      "body": "When you're happy with your choices, submit your board. Anything nobody picks shows up as \"not covered\" in the joint review.",
+      "button": "Submit my board",
+      "submitting": "Submitting…",
+      "confirm": "Submit your board? Afterwards you can't take or return cards until the joint review.",
+      "done": "Board submitted. When {partner} submits too, the joint review opens.",
+      "doneNoPartner": "Board submitted. The joint review opens when your partner submits too.",
+      "partnerDone": "{partner} has submitted their board.",
+      "confirmYes": "Yes, submit my board",
+      "confirmNo": "Not yet"
+    },
+    "notices": {
+      "taken": "{name} added to {lane}.",
+      "released": "{name} returned to the backlog.",
+      "added": "{name} added.",
+      "lostRace": "{partner} took {name} first. It stays with them.",
+      "wrongLane": "{name} can only go into {lane}.",
+      "refreshFailed": "Couldn't refresh the board. We'll keep trying."
+    },
+    "dnd": {
+      "instructions": "To pick up a card, focus its move handle and press Space or Enter. Use the arrow keys to move between lanes, Space or Enter to drop it, and Escape to cancel.",
+      "pickedUp": "Picked up {name}.",
+      "over": "{name} is over {lane}.",
+      "overInvalid": "{name} can't go into {lane}.",
+      "notOver": "{name} is not over a lane.",
+      "dropped": "{name} was dropped in {lane}.",
+      "droppedNowhere": "{name} was put back.",
+      "cancelled": "Moving {name} was cancelled."
     }
   }
 }

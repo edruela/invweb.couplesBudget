@@ -1,9 +1,11 @@
+import type { BoardRuleError } from "@/domain/board";
 import type { CommitmentRuleError } from "@/domain/commitment";
 import type { FamilyRuleError } from "@/domain/family";
 
 export type ServiceErrorCode =
   | FamilyRuleError
   | CommitmentRuleError
+  | BoardRuleError
   | "not_member"
   | "invalid_input"
   | "no_budget_year"
