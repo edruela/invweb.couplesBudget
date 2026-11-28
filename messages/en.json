@@ -38,7 +38,8 @@
     "review_closed": "The joint review isn't open, so nothing can be changed right now.",
     "expense_not_active": "Restore this expense first, then you can change it.",
     "expense_exists": "There's already an expense with this category and subcategory. Find it in the list, or restore it if it was removed.",
-    "partner_missing": "Both partners need to be in the family for the joint review."
+    "partner_missing": "Both partners need to be in the family for the joint review.",
+    "budget_not_approved": "The budget isn't approved yet. It can be exported or reopened once you've both approved it."
   },
   "signIn": {
     "title": "Sign in to Couples Budget",
@@ -611,6 +612,207 @@
       "waiting": "{name} hasn't approved yet",
       "approve": "Approve as {name}",
       "withdraw": "Withdraw my approval"
+    },
+    "approvedLink": "See the final budget"
+  },
+  "final": {
+    "kicker": "Step 4 · Together",
+    "title": "{year} family budget",
+    "intro": "The budget you both approved. It's locked now: if something changes, reopen it and decide together in the joint review.",
+    "closedTitle": "The final budget isn't ready yet",
+    "closedBodyReview": "It appears here once you've both approved the budget in the joint review.",
+    "closedBody": "It appears here once you've each planned your part and approved the budget together.",
+    "toReview": "Go to the joint review",
+    "toDashboard": "Go to the dashboard",
+    "statusLabel": "Budget status",
+    "approvedBy": "Approved by {name}",
+    "locked": "Locked",
+    "perMonth": "{amount}/mo",
+    "perYear": "{amount}/yr",
+    "expenseName": "{category} › {subcategory}",
+    "splitNote": "{nameA} {percentA}%: {shareA} · {nameB} {percentB}%: {shareB}",
+    "cover": {
+      "none": "Not covered",
+      "split": "Split {percentA}/{percentB}"
+    },
+    "bucket": {
+      "regular": "Regular",
+      "special": "Special project"
+    },
+    "actions": {
+      "label": "Export or reopen",
+      "exportPdf": "Export PDF",
+      "exportCsv": "Export CSV",
+      "reopen": "Reopen for changes"
+    },
+    "reopen": {
+      "title": "Reopen the {year} budget?",
+      "body": "The budget goes back to the joint review and both approvals are cleared. You'll both need to approve it again.",
+      "confirm": "Yes, reopen it",
+      "cancel": "Keep it approved"
+    },
+    "tiles": {
+      "label": "The budget at a glance",
+      "regular": "Regular expenses",
+      "regularNote": "of {amount} committed",
+      "rollover": "Roll-over to special projects",
+      "rolloverNote": "{amount}/mo unused × 12",
+      "rolloverOffNote": "Roll-over is off",
+      "special": "Special projects",
+      "specialNote": "of {amount} available",
+      "unallocated": "Unallocated for {year}",
+      "unallocatedNote": "Left in special projects",
+      "overallocated": "Over budget for {year}",
+      "overallocatedNote": "Special projects above what's available"
+    },
+    "totals": {
+      "title": "Totals",
+      "regularTitle": "Regular expenses · per month",
+      "specialTitle": "Special projects · per year",
+      "tableLabel": "{bucket}: totals for each partner and the family",
+      "line": "Line",
+      "family": "Family",
+      "committed": "Committed",
+      "rollover": "Roll-over",
+      "available": "Available",
+      "covered": "Covered",
+      "balance": "Balance",
+      "left": "+{amount} left",
+      "short": "−{amount} short",
+      "uncovered": "Not covered",
+      "rolloverOff": "Roll-over is off for {year}: unused regular budget isn't added to special projects."
+    },
+    "partner": {
+      "title": "What {name} pays",
+      "pays": "Pays {amount} every month",
+      "regularTitle": "Regular · monthly",
+      "specialTitle": "Special projects · {year}",
+      "summary": "{covered} of {available}",
+      "share": "Share",
+      "splitShare": "{percent}% of {amount}",
+      "rolloverLine": "Roll-over into special projects: {unused}/mo × 12 = {annual}",
+      "sectionTitle": "What each of you pays",
+      "rolloverLabel": "Roll-over into special projects",
+      "rolloverValue": "{unused}/mo × 12 = {annual}",
+      "empty": "Nothing here.",
+      "total": "Total"
+    },
+    "special": {
+      "title": "Special projects",
+      "intro": "Every special project in the budget, with who pays for it.",
+      "project": "Project",
+      "owner": "Paid by",
+      "amount": "Per year",
+      "empty": "No special projects in the budget."
+    },
+    "list": {
+      "expense": "Expense",
+      "note": "Note",
+      "amount": "Amount"
+    },
+    "uncovered": {
+      "title": "Not covered",
+      "intro": "Nobody took these on, so they aren't part of the budget."
+    },
+    "removed": {
+      "title": "Removed from {year}",
+      "intro": "Taken out during the joint review. Kept here for reference.",
+      "reason": "Reason: {reason}",
+      "noReason": "No reason given"
+    },
+    "missing": {
+      "title": "Missing from the import",
+      "intro": "These weren't in the latest import file and weren't restored, so they aren't part of the budget.",
+      "note": "Not in the latest import"
+    },
+    "decisions": {
+      "title": "Decided at the joint review",
+      "empty": "No changes were made during the joint review.",
+      "what": "What",
+      "change": "Change",
+      "who": "Who and when",
+      "by": "{name}, {date}",
+      "someone": "A former member",
+      "titleWithKind": "{kind}: {title}",
+      "expenseName": "{category} › {subcategory}",
+      "rolloverTitle": "Unused regular budget",
+      "commitmentTitle": "{name}'s commitment",
+      "reopenTitle": "The approved budget",
+      "kinds": {
+        "assigned": "Assigned",
+        "edited": "Edited",
+        "removed": "Removed",
+        "restored": "Restored",
+        "added": "Added",
+        "rollover": "Roll-over",
+        "commitment": "Commitment",
+        "reopened": "Reopened"
+      },
+      "detail": {
+        "assign": "{before} → {after}",
+        "editAmount": "{before} → {after}",
+        "remove": "Taken out of the budget",
+        "removeWithReason": "Taken out of the budget. Reason: {reason}",
+        "restore": "Back in the budget ({cover})",
+        "add": "New expense of {amount} ({cover})",
+        "rolloverOn": "Roll-over switched on",
+        "rolloverOff": "Roll-over switched off",
+        "commitment": "{beforeRegular} and {beforeSpecial} → {afterRegular} and {afterSpecial}",
+        "reopen": "Reopened for changes"
+      }
+    },
+    "pdf": {
+      "subtitle": "{family}",
+      "approvedBy": "Approved by {nameA} and {nameB}",
+      "footer": "Page {page} of {pages}",
+      "fileName": "budget-{year}.pdf"
+    },
+    "export": {
+      "fileName": "budget-{year}.csv",
+      "columns": {
+        "category": "Category",
+        "subcategory": "Subcategory",
+        "bucket": "Bucket",
+        "amount": "Amount ({currency})",
+        "unit": "Unit",
+        "coveredBy": "Covered by",
+        "share": "{name}'s share",
+        "state": "State",
+        "reason": "Reason",
+        "summary": "Summary",
+        "partner": "Partner",
+        "available": "Available ({currency})",
+        "covered": "Covered ({currency})",
+        "balance": "Balance ({currency})",
+        "rollover": "Roll-over",
+        "unusedMonthly": "Unused per month ({currency})",
+        "rolloverAnnual": "× 12 per year ({currency})",
+        "rolloverApplied": "Added to special projects ({currency})",
+        "rolloverStatus": "Roll-over"
+      },
+      "unit": {
+        "month": "per month",
+        "year": "per year"
+      },
+      "bucket": {
+        "regular": "Regular",
+        "special": "Special project"
+      },
+      "cover": {
+        "none": "Not covered",
+        "split": "Split {percentA}/{percentB}"
+      },
+      "state": {
+        "active": "In the budget",
+        "removed": "Removed",
+        "missing_from_import": "Missing from import"
+      },
+      "family": "Family",
+      "totals": "Totals",
+      "uncovered": "Not covered",
+      "rollover": "Roll-over",
+      "rolloverOn": "On",
+      "rolloverOff": "Off"
     }
   }
 }

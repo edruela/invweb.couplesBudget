@@ -49,6 +49,9 @@ export default async function ReviewPage() {
         <Card role="status" className="border-[#B7DEC5] bg-[#F2F9F4]">
           <h2 className="text-lg font-bold">{t("approvedTitle", { year: page.year })}</h2>
           <p className="mt-1 text-muted">{t("approvedBody")}</p>
+          <Link href="/final" className={`${buttonClass.primary} mt-3`}>
+            {t("approvedLink")}
+          </Link>
         </Card>
       )}
 

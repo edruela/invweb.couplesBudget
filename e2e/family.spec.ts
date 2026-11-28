@@ -10,6 +10,8 @@ import {
 } from "./helpers";
 
 test("two partners form a family, and a third user can't join or read it", async ({ browser }) => {
+  // Three sign-ins on a dev server take about 35 s, just over the default 30 s.
+  test.setTimeout(90_000);
   const ownerEmail = uniqueEmail("owner");
   const partnerEmail = uniqueEmail("partner");
   const intruderEmail = uniqueEmail("intruder");

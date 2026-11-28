@@ -42,6 +42,7 @@
     "next-auth": "^5.0.0-beta.32",
     "next-intl": "^4.16.2",
     "nodemailer": "^8.0.11",
+    "pdf-lib": "^1.17.1",
     "pg": "^8.23.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

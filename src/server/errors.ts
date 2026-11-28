@@ -14,7 +14,8 @@ export type ServiceErrorCode =
   | "expense_not_found"
   | "expense_not_active"
   | "expense_exists"
-  | "partner_missing";
+  | "partner_missing"
+  | "budget_not_approved";
 
 /** An expected failure the UI turns into a translated message (`errors.<code>`). */
 export class ServiceError extends Error {

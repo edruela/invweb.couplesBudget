@@ -89,7 +89,9 @@ export default async function DashboardPage() {
                     ? "/board"
                     : step.number === 3 && reviewOpen
                       ? "/review"
-                      : undefined
+                      : step.number === 4 && dashboard.status === "approved"
+                        ? "/final"
+                        : undefined
               }
             />
           ))}
