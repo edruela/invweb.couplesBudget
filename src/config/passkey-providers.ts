@@ -15,6 +15,17 @@ export interface PasskeyProvider {
   prf: "yes" | "partial" | "not-yet";
 }
 
+/** When the list below was last checked against vendors' release notes (YYYY-MM-DD). */
+export const PASSKEY_PROVIDERS_REVIEWED = "2026-11-28";
+
+/** Display order of the groups on /passkeys/unsupported. */
+export const PASSKEY_PROVIDER_KINDS: PasskeyProviderKind[] = [
+  "built-in",
+  "paid",
+  "open-source",
+  "hardware",
+];
+
 export const PASSKEY_PROVIDERS: PasskeyProvider[] = [
   { id: "apple", kind: "built-in", url: "https://support.apple.com/en-us/102195", prf: "yes" },
   { id: "google", kind: "built-in", url: "https://passwords.google/", prf: "yes" },

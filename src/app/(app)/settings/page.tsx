@@ -5,6 +5,7 @@ import { currencyOptions } from "@/server/currency";
 import { getFamilySettings } from "@/server/families";
 import { requireMemberUser } from "@/server/session";
 import { InviteSection } from "./InviteSection";
+import { PasskeysSection } from "./PasskeysSection";
 import { SettingsForm } from "./SettingsForm";
 
 export default async function SettingsPage() {
@@ -78,6 +79,8 @@ export default async function SettingsPage() {
             <p className="mt-4 text-sm text-muted">{t("inviteOwnerOnly")}</p>
           ))}
       </Card>
+
+      <PasskeysSection userId={user.id} />
     </>
   );
 }

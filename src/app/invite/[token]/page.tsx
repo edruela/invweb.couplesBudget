@@ -1,9 +1,13 @@
 import Link from "next/link";
+import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { signOut } from "@/auth";
 import { Logo } from "@/components/Logo";
 import { buttonClass } from "@/components/ui";
 import { getInvitePreview } from "@/server/invites";
+import { passkeySetupPath } from "@/server/passkeys/guards";
+import { clearUnlockCookie } from "@/server/passkeys/session-cookies";
+import { hasPasskey } from "@/server/passkeys/webauthn";
 import { getSessionUser } from "@/server/session";
 import { AcceptInviteForm } from "./AcceptInviteForm";
 
@@ -11,12 +15,15 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   const { token } = await params;
   const path = `/invite/${encodeURIComponent(token)}`;
   const user = await getSessionUser();
+  // Passkeys are required: a signed-in user without one creates it first, then comes back.
+  if (user && !(await hasPasskey(user.id))) redirect(passkeySetupPath(path));
   const preview = await getInvitePreview(token, user?.id ?? null);
   const t = await getTranslations("invite");
   const te = await getTranslations("errors");
 
   async function switchAccount() {
     "use server";
+    await clearUnlockCookie();
     await signOut({ redirectTo: `/signin?callbackUrl=${encodeURIComponent(path)}` });
   }
 
@@ -39,7 +46,11 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
       body = (
         <>
           {intro}
-          <AcceptInviteForm token={token} defaultName={preview.userName} />
+          <AcceptInviteForm
+            token={token}
+            defaultName={preview.userName}
+            inviter={preview.inviterName}
+          />
         </>
       );
     } else if (preview.status === "ok") {

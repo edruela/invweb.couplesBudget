@@ -122,7 +122,11 @@ already). The Auth.js Prisma adapter is wrapped so user lookups go through `emai
   One recovery wrap per family, created with the family, never replaced.
 - `AppKey`: id (singleton), wrapped (JSON `WrappedKey`), createdAt.
 - `Passkey`: id, userId, credentialId (unique), publicKey, counter, transports, deviceType,
-  backedUp, prfSupported, createdAt, lastUsedAt.
+  backedUp, createdAt, lastUsedAt. (No `prfSupported` column: a credential without PRF is
+  refused at registration and never stored, so every stored passkey supports it.)
+- `WebAuthnChallenge`: tokenHash (SHA-256 of the random `cb_webauthn` cookie that binds it to
+  one browser), purpose (`registration` | `authentication`), challenge, userId (when signed
+  in), expiresAt (5 minutes). Deleted when used, so each challenge works once.
 - `Session`: `unlockWrapped` (family key encrypted under the per-browser unlock cookie key),
   `unlockFamilyId`.
 - `Membership`: `failedUnlocks`, `unlockLockedUntil` (passphrase attempt limit: 5, then 15 min).
@@ -164,6 +168,33 @@ never stored or logged.
   passphrase once → passkey wrap for the new credential.
 - **Device without PRF**: `/passkeys/unsupported` explains and recommends managers that work
   (list in `src/config/passkey-providers.ts`, easy to update).
+
+## Passkey implementation notes
+
+Code: `src/server/passkeys/*` (server), `src/lib/passkey-client.ts` (browser),
+`src/app/api/passkeys/*` (routes), `src/app/actions/unlock.ts` (onboarding, invite, unlock and
+sign-out actions).
+
+- Relying party: id and origin come from `AUTH_URL` (`http://localhost:3000` when unset).
+  Registration asks for `residentKey: "required"`, `userVerification: "required"`, attestation
+  `none`, and PRF; it is accepted only when the browser reports `prf.enabled` or already returns
+  a PRF result. Otherwise nothing is stored and the browser goes to `/passkeys/unsupported`.
+- The PRF input travels as base64url in the options and is turned into bytes by the client;
+  the PRF output comes back as base64url next to the assertion and is stripped from it before
+  verification. It is never stored or logged.
+- A magic link always lands on `/passkeys/setup?device=1` ("create a passkey on this device"),
+  with a "this device already has my passkey" link when the account has one.
+- Passkey sign-in creates the Auth.js database session itself (same cookie name and attributes
+  as Auth.js) and sets `cb_unlock` with the session's expiry at that moment. Auth.js's sliding
+  session expiry can outlive the cookie; the next visit then goes to `/unlock` (one tap).
+- `/unlock`: passkey first. When the newest passkey (usually the one just created on this
+  device) has no wrap yet, it asks for the passphrase straight away. The passphrase form needs a
+  fresh assertion of that passkey (a second tap) because the PRF output is never kept between
+  requests; the wrap for that credential is added in the same request.
+- Family pages: `src/proxy.ts` sends a signed-in browser without `cb_unlock` to
+  `/unlock?next=…`; the `(app)` layout calls `requireUnlockedActor()` for the real check.
+- Removing a passkey (settings) also deletes its family key wrap, and the last passkey can't be
+  removed.
 
 ## Services and tests
 
