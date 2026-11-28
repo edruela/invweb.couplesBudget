@@ -33,8 +33,12 @@
     "wrong_lane": "That card can only go into the lane that matches its bucket.",
     "expense_taken": "Your partner took this expense first. It stays with them.",
     "not_your_expense": "Only your partner can return this expense. You can change it together in the joint review.",
-    "expense_not_found": "That expense isn't on the board any more.",
-    "duplicate_expense": "There's already an expense with this category and subcategory."
+    "expense_not_found": "We couldn't find that expense. Reload the page and try again.",
+    "duplicate_expense": "There's already an expense with this category and subcategory.",
+    "review_closed": "The joint review isn't open, so nothing can be changed right now.",
+    "expense_not_active": "Restore this expense first, then you can change it.",
+    "expense_exists": "There's already an expense with this category and subcategory. Find it in the list, or restore it if it was removed.",
+    "partner_missing": "Both partners need to be in the family for the joint review."
   },
   "signIn": {
     "title": "Sign in to Couples Budget",
@@ -469,6 +473,144 @@
       "dropped": "{name} was dropped in {lane}.",
       "droppedNowhere": "{name} was put back.",
       "cancelled": "Moving {name} was cancelled."
+    }
+  },
+  "review": {
+    "kicker": "Step 3 · Together",
+    "title": "Joint review",
+    "intro": "Both plans side by side. Cover what's left, move or split expenses, and remove what you can do without.",
+    "closedTitle": "The joint review isn't open yet",
+    "closedBody": "It opens when both of you have submitted your board. Until then, each of you plans on your own.",
+    "toDashboard": "Go to the dashboard",
+    "approvedTitle": "The {year} budget is approved",
+    "approvedBody": "Both of you approved it, so this budget is locked. Here's what you agreed.",
+    "perMonth": "{amount}/mo",
+    "perYear": "{amount}/yr",
+    "expenseName": "{category} › {subcategory}",
+    "liveNote": "Totals update after each change. Any change clears both approvals.",
+    "summary": {
+      "regularTitle": "Regular expenses",
+      "regularUnit": "per month",
+      "specialTitle": "Special projects",
+      "specialUnit": "per year",
+      "tableLabel": "{bucket} by partner",
+      "partner": "Partner",
+      "available": "Available",
+      "covered": "Covered",
+      "balance": "Balance",
+      "family": "Family",
+      "rolloverIncluded": "incl. {amount} roll-over",
+      "surplus": "+{amount} left",
+      "short": "−{amount} short",
+      "uncovered": "Not covered yet",
+      "allCovered": "Everything in this bucket is covered."
+    },
+    "rollover": {
+      "title": "Roll unused regular budget into special projects",
+      "body": "Each partner's unused monthly regular budget × 12 is added to their special projects for the year.",
+      "line": "{unused}/mo unused × 12 = {annual}/yr",
+      "on": "Roll-over on",
+      "off": "Roll-over off"
+    },
+    "expenses": {
+      "title": "Expenses",
+      "intro": "Change who covers each expense, edit its amount, or remove it.",
+      "groups": {
+        "uncovered": "Not covered yet",
+        "A": "{name} covers",
+        "B": "{name} covers",
+        "split": "Split",
+        "removed": "Removed from {year}",
+        "missing": "Missing from import"
+      },
+      "empty": {
+        "uncovered": "Everything is covered.",
+        "A": "Nothing assigned to {name}.",
+        "B": "Nothing assigned to {name}.",
+        "split": "Nothing split yet.",
+        "removed": "Nothing removed.",
+        "missing": "Every expense is in the latest import."
+      },
+      "missingHint": "These weren't in the latest import file, so they don't count yet. Restore the ones you want to keep, or remove them.",
+      "groupCount": "{count, plural, one {# expense} other {# expenses}}",
+      "subtotal": "{regular} · {special}",
+      "bucket": {
+        "regular": "Regular",
+        "special": "Special project"
+      },
+      "new": "New",
+      "splitNote": "{nameA} {percentA}%: {shareA} · {nameB} {percentB}%: {shareB}",
+      "wasCovered": "Covered by {name} before",
+      "wasSplit": "Split before",
+      "reason": "Reason: {reason}",
+      "whoCovers": "Who covers {name}",
+      "coverSplit": "Split",
+      "coverNone": "Not covered",
+      "splitPercentLabel": "{name}'s share (%)",
+      "splitOther": "{name} covers {percent}%",
+      "splitSave": "Save split",
+      "splitInvalid": "Enter a whole number from 1 to 99.",
+      "editAmount": "Edit amount",
+      "editAmountLabel": "Edit the amount of {name}",
+      "amountLabel": "Amount for {name}",
+      "save": "Save amount",
+      "cancel": "Cancel",
+      "remove": "Remove",
+      "removeLabel": "Remove {name} from {year}",
+      "removeReason": "Reason (optional)",
+      "removeConfirm": "Remove from {year}",
+      "restore": "Restore",
+      "restoreLabel": "Restore {name}",
+      "fieldErrors": {
+        "required": "Enter a value.",
+        "not_a_number": "Enter a number, for example 120.",
+        "not_above_zero": "The amount must be above 0.",
+        "too_large": "That amount is too large.",
+        "too_long": "Keep it under 80 characters."
+      }
+    },
+    "add": {
+      "title": "Add an expense together",
+      "category": "Category",
+      "categoryPlaceholder": "For example, Family",
+      "subcategory": "Subcategory",
+      "subcategoryPlaceholder": "For example, Wedding gift",
+      "bucket": "Bucket",
+      "bucketRegular": "Regular (per month)",
+      "bucketSpecial": "Special project (per year)",
+      "amount": "Amount",
+      "cover": "Covered by",
+      "coverNone": "Not decided",
+      "coverSplit": "Split 50/50",
+      "submit": "Add expense",
+      "added": "Expense added"
+    },
+    "commitments": {
+      "title": "Commitments",
+      "body": "If you agree to put more in (or less), adjust a partner's commitment here together.",
+      "current": "{regular} regular · {special} special projects",
+      "adjust": "Adjust",
+      "adjustLabel": "Adjust {name}'s commitment",
+      "regular": "Monthly regular",
+      "special": "Annual special projects",
+      "save": "Save commitment",
+      "fieldErrors": {
+        "required": "Enter an amount, or 0.",
+        "not_a_number": "Enter a number, for example 4,500.",
+        "negative": "The amount can't be negative.",
+        "too_large": "That amount is too large.",
+        "both_zero": "Put in an amount for at least one bucket."
+      }
+    },
+    "approve": {
+      "title": "Approve the {year} budget",
+      "hintOpen": "Some expenses are still not covered. You can still approve, but they won't be in the budget.",
+      "hintCovered": "Everything is covered. Both partners approve to lock the budget.",
+      "hintChanges": "Any change clears both approvals.",
+      "approved": "{name} approved",
+      "waiting": "{name} hasn't approved yet",
+      "approve": "Approve as {name}",
+      "withdraw": "Withdraw my approval"
     }
   }
 }

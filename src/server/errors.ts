@@ -9,7 +9,12 @@ export type ServiceErrorCode =
   | "not_member"
   | "invalid_input"
   | "no_budget_year"
-  | "import_closed";
+  | "import_closed"
+  | "review_closed"
+  | "expense_not_found"
+  | "expense_not_active"
+  | "expense_exists"
+  | "partner_missing";
 
 /** An expected failure the UI turns into a translated message (`errors.<code>`). */
 export class ServiceError extends Error {

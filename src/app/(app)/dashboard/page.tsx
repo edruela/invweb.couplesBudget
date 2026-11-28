@@ -22,6 +22,7 @@ export default async function DashboardPage() {
   const other = dashboard.partners.find((p) => p && !p.isMe) ?? null;
   const { expenses } = dashboard;
   const stepOneOpen = dashboard.status === "setup" || dashboard.status === "planning";
+  const reviewOpen = dashboard.status === "review" || dashboard.status === "approved";
   const myStageIsEarly = me && ["notStarted", "committing"].includes(me.stage);
 
   return (
@@ -86,7 +87,9 @@ export default async function DashboardPage() {
                   ? "/commit"
                   : step.number === 2 && dashboard.status === "planning"
                     ? "/board"
-                    : undefined
+                    : step.number === 3 && reviewOpen
+                      ? "/review"
+                      : undefined
               }
             />
           ))}
