@@ -2,6 +2,8 @@ import "server-only";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 
+export { safeCallbackUrl } from "@/lib/safe-redirect";
+
 export interface SessionUser {
   id: string;
   email: string;
@@ -20,11 +22,4 @@ export async function requireSessionUser(returnTo?: string): Promise<SessionUser
   const user = await getSessionUser();
   if (!user) redirect(returnTo ? `/signin?callbackUrl=${encodeURIComponent(returnTo)}` : "/signin");
   return user;
-}
-
-/** Only allow same-site relative paths as post-sign-in destinations. */
-export function safeCallbackUrl(value: unknown): string {
-  if (typeof value !== "string") return "/";
-  if (!value.startsWith("/") || value.startsWith("//") || value.startsWith("/\\")) return "/";
-  return value;
 }
