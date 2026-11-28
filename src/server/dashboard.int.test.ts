@@ -27,7 +27,7 @@ describe("expenses taken", () => {
       },
     });
 
-    const dashboard = await getDashboard(couple.owner);
+    const dashboard = await getDashboard(world.as(couple.owner));
     // Daniel: Rent, Repairs, Kitchen renovation. Swimming is missing from the import.
     expect(dashboard.partners[0]?.takenCount).toBe(3);
     // Maria: Electricity, Fuel, Summer holiday. Magazine was removed.

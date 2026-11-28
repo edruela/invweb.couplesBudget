@@ -28,7 +28,7 @@ test("a new user signs in with a magic link, creates a passkey, lands on onboard
   await expect(page.getByRole("heading", { name: "Create your family" })).toBeVisible();
 
   await page.getByRole("button", { name: "Sign out" }).click();
-  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page).toHaveURL(/\/signin\?signedOut=1$/);
   await page.goto("/onboarding");
   await expect(page).toHaveURL(/\/signin/);
 });

@@ -38,7 +38,11 @@ export default async function InvitePage({ params }: { params: Promise<{ token: 
   } else {
     const intro = (
       <>
-        <h1 className="mt-8 text-2xl font-bold">{t("title", { family: preview.familyName })}</h1>
+        <h1 className="mt-8 text-2xl font-bold">
+          {/* The family name is encrypted with the family key, which the invitee only gets with
+              the passphrase, so the invite names the person who sent it. */}
+          {t("titleByInviter", { inviter: preview.inviterName })}
+        </h1>
         <p className="mt-2 text-muted">{t("body", { inviter: preview.inviterName })}</p>
       </>
     );

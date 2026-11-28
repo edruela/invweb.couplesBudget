@@ -9,10 +9,11 @@ import { buildFinalReport } from "@/domain/final-report";
 import { reviewTotals } from "@/domain/review";
 import { parseCsv } from "@/domain/csv";
 import { db } from "@/lib/db";
-import { testWorld } from "@/test/factories";
+import { readReviewEvents, testWorld } from "@/test/factories";
 import { NAMES, translator, usd } from "@/test/final-helpers";
 import { pdfText } from "@/test/pdf-text";
 import { CASE_COMMITMENTS, CASE_EXPENSES, seedReviewCase } from "@/test/review-case";
+import type { Actor } from "./crypto";
 import { ServiceError } from "./errors";
 import { getFinalPage, reopenBudget, requireFinalData } from "./final";
 import { renderReportPdf } from "./final-pdf";
@@ -24,8 +25,13 @@ import {
   restoreExpense,
 } from "./review";
 
-const session = vi.hoisted(() => ({ userId: null as string | null }));
+const session = vi.hoisted(() => ({
+  userId: null as string | null,
+  /** Set to the test world's `as` once it exists: the signed-in user as an unlocked Actor. */
+  actorOf: (userId: string): Actor => ({ userId, familyKey: null }),
+}));
 vi.mock("./session", () => ({
+  getActor: async () => (session.userId ? session.actorOf(session.userId) : null),
   getSessionUser: async () =>
     session.userId ? { id: session.userId, email: "x@example.test", name: null } : null,
 }));
@@ -44,6 +50,7 @@ const { GET: csvRoute } = await import("@/app/api/final/export.csv/route");
 const { GET: pdfRoute } = await import("@/app/api/final/export.pdf/route");
 
 const world = testWorld("final");
+session.actorOf = world.as;
 
 afterAll(async () => {
   await world.cleanup();
@@ -64,18 +71,21 @@ async function expectError(promise: Promise<unknown>, code: string) {
 async function approvedCouple() {
   const couple = await world.couple();
   const ids = await seedReviewCase(db, couple);
-  await editExpenseAmount(couple.partner, { expenseId: ids.dining, amount: "150" });
-  await editExpenseAmount(couple.owner, { expenseId: ids.dining, amount: "120" });
+  await editExpenseAmount(world.as(couple.partner), { expenseId: ids.dining, amount: "150" });
+  await editExpenseAmount(world.as(couple.owner), { expenseId: ids.dining, amount: "120" });
   // The magazine starts removed without a reason: bring it back, then remove it with one.
-  await restoreExpense(couple.owner, { expenseId: ids.magazine });
-  await removeExpense(couple.owner, { expenseId: ids.magazine, reason: "We read it online" });
-  await approveBudget(couple.owner);
-  await approveBudget(couple.partner);
+  await restoreExpense(world.as(couple.owner), { expenseId: ids.magazine });
+  await removeExpense(world.as(couple.owner), {
+    expenseId: ids.magazine,
+    reason: "We read it online",
+  });
+  await approveBudget(world.as(couple.owner));
+  await approveBudget(world.as(couple.partner));
   return { ...couple, ids };
 }
 
 async function openFinal(userId: string) {
-  const page = await getFinalPage(userId);
+  const page = await getFinalPage(world.as(userId));
   if (!page.open) throw new Error("final budget is not open");
   return page;
 }
@@ -93,7 +103,7 @@ describe("the final budget", () => {
       rolloverEnabled: true,
     });
     expect(page.budget.totals).toEqual(expected);
-    const review = await getReviewPage(owner);
+    const review = await getReviewPage(world.as(owner));
     expect(review.open && review.totals).toEqual(page.budget.totals);
 
     expect(page.year).toBe(2027);
@@ -118,27 +128,31 @@ describe("the final budget", () => {
   it("stays closed until the budget is approved", async () => {
     const couple = await world.couple();
     await seedReviewCase(db, couple);
-    await approveBudget(couple.owner);
-    expect(await getFinalPage(couple.owner)).toEqual({ open: false, year: 2027, status: "review" });
-    await expectError(requireFinalData(couple.partner), "budget_not_approved");
-    await expectError(reopenBudget(couple.owner), "budget_not_approved");
+    await approveBudget(world.as(couple.owner));
+    expect(await getFinalPage(world.as(couple.owner))).toEqual({
+      open: false,
+      year: 2027,
+      status: "review",
+    });
+    await expectError(requireFinalData(world.as(couple.partner)), "budget_not_approved");
+    await expectError(reopenBudget(world.as(couple.owner)), "budget_not_approved");
   });
 
   it("is refused to someone outside any family", async () => {
     await approvedCouple();
     const outsider = await world.newUser("outsider-a");
-    await expectError(getFinalPage(outsider), "not_member");
-    await expectError(requireFinalData(outsider), "not_member");
-    await expectError(reopenBudget(outsider), "not_member");
+    await expectError(getFinalPage(world.as(outsider)), "not_member");
+    await expectError(requireFinalData(world.as(outsider)), "not_member");
+    await expectError(reopenBudget(world.as(outsider)), "not_member");
   });
 
   it("never shows another family's budget", async () => {
     const first = await approvedCouple();
     const second = await world.couple("Other family");
     const ids = await seedReviewCase(db, second);
-    await editExpenseAmount(second.owner, { expenseId: ids.rent, amount: "2000" });
-    await approveBudget(second.owner);
-    await approveBudget(second.partner);
+    await editExpenseAmount(world.as(second.owner), { expenseId: ids.rent, amount: "2000" });
+    await approveBudget(world.as(second.owner));
+    await approveBudget(world.as(second.partner));
 
     const mine = await openFinal(first.owner);
     const theirs = await openFinal(second.owner);
@@ -155,7 +169,7 @@ describe("the final budget", () => {
 describe("exports", () => {
   it("the CSV and the PDF carry the same totals as the page", async () => {
     const { owner } = await approvedCouple();
-    const data = await requireFinalData(owner);
+    const data = await requireFinalData(world.as(owner));
     const { totals } = data.budget;
 
     const rows = parseCsv(
@@ -207,7 +221,7 @@ describe("exports", () => {
 
   it("the routes return the files to a partner of an approved budget", async () => {
     const { partner } = await approvedCouple();
-    const data = await requireFinalData(partner);
+    const data = await requireFinalData(world.as(partner));
     session.userId = partner;
 
     const csv = await csvRoute();
@@ -252,16 +266,14 @@ describe("exports", () => {
 
 describe("reopening", () => {
   it("moves the year back to review, clears both approvals and logs it", async () => {
-    const { owner, partner, budgetYearId } = await approvedCouple();
-    await reopenBudget(partner);
+    const couple = await approvedCouple();
+    const { owner, partner, budgetYearId } = couple;
+    await reopenBudget(world.as(partner));
 
     const year = await db.budgetYear.findUniqueOrThrow({ where: { id: budgetYearId } });
     expect(year.status).toBe("review");
     expect(await db.approval.count({ where: { budgetYearId } })).toBe(0);
-    const last = await db.reviewEvent.findFirstOrThrow({
-      where: { budgetYearId },
-      orderBy: { createdAt: "desc" },
-    });
+    const last = (await readReviewEvents(couple)).at(-1);
     expect(last).toMatchObject({
       action: "reopen",
       userId: partner,
@@ -270,25 +282,32 @@ describe("reopening", () => {
       after: { status: "review" },
     });
 
-    const review = await getReviewPage(owner);
+    const review = await getReviewPage(world.as(owner));
     expect(review.open && review.editable).toBe(true);
-    expect(await getFinalPage(owner)).toEqual({ open: false, year: 2027, status: "review" });
+    expect(await getFinalPage(world.as(owner))).toEqual({
+      open: false,
+      year: 2027,
+      status: "review",
+    });
     // Reopening twice is refused: it's no longer approved.
-    await expectError(reopenBudget(owner), "budget_not_approved");
+    await expectError(reopenBudget(world.as(owner)), "budget_not_approved");
   });
 
   it("lets only one of two simultaneous reopens through", async () => {
     const { owner, partner, budgetYearId } = await approvedCouple();
-    const results = await Promise.allSettled([reopenBudget(owner), reopenBudget(partner)]);
+    const results = await Promise.allSettled([
+      reopenBudget(world.as(owner)),
+      reopenBudget(world.as(partner)),
+    ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     expect(await db.reviewEvent.count({ where: { budgetYearId, action: "reopen" } })).toBe(1);
   });
 
   it("can be approved again afterwards, and the reopen shows in the decisions", async () => {
     const { owner, partner } = await approvedCouple();
-    await reopenBudget(owner);
-    await approveBudget(owner);
-    await approveBudget(partner);
+    await reopenBudget(world.as(owner));
+    await approveBudget(world.as(owner));
+    await approveBudget(world.as(partner));
     const page = await openFinal(partner);
     expect(page.events.at(-1)).toMatchObject({ action: "reopen", actor: "A" });
   });
@@ -296,7 +315,7 @@ describe("reopening", () => {
   it("doesn't touch another family", async () => {
     const first = await approvedCouple();
     const second = await approvedCouple();
-    await reopenBudget(first.owner);
+    await reopenBudget(world.as(first.owner));
     const other = await db.budgetYear.findUniqueOrThrow({ where: { id: second.budgetYearId } });
     expect(other.status).toBe("approved");
     expect(await db.approval.count({ where: { budgetYearId: second.budgetYearId } })).toBe(2);

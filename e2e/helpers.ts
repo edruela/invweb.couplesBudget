@@ -2,11 +2,15 @@ import { readFile, rm } from "node:fs/promises";
 import path from "node:path";
 import { expect, type Browser, type BrowserContext, type Page } from "@playwright/test";
 import { DEV_LINK_DIR } from "../playwright.config";
+import { E2E_FAMILY_PASSPHRASE } from "./db";
 
 type MailKind = "signin" | "invite";
 
-/** The family passphrase the helpers use unless a test picks its own. */
-export const FAMILY_PASSPHRASE = "blue river morning coffee";
+/**
+ * The family passphrase the helpers use unless a test picks its own. The same value as
+ * e2e/db.ts, which recovers family keys from the database with it.
+ */
+export const FAMILY_PASSPHRASE = E2E_FAMILY_PASSPHRASE;
 
 function linkFile(kind: MailKind, email: string) {
   return path.join(DEV_LINK_DIR, `${kind}-${encodeURIComponent(email)}.txt`);
@@ -106,7 +110,7 @@ export async function signInWithPasskey(page: Page) {
 
 export async function signOut(page: Page) {
   await page.getByRole("button", { name: "Sign out" }).first().click();
-  await expect(page).toHaveURL(/\/signin$/);
+  await expect(page).toHaveURL(/\/signin\?signedOut=1$/);
 }
 
 /** Fills the "choose a family passphrase" fields on onboarding. */

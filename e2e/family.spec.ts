@@ -37,11 +37,11 @@ test("two partners form a family, and a third user can't join or read it", async
   // family passphrase.
   const partner = await newDevice(browser);
   await partner.goto(inviteLink);
-  await expect(partner.getByRole("heading", { name: `Join ${familyName}` })).toBeVisible();
+  await expect(partner.getByRole("heading", { name: "Join Daniel's family" })).toBeVisible();
   await expect(partner.getByText("Daniel invited you")).toBeVisible();
   await partner.getByRole("link", { name: "Sign in to accept" }).click();
   await completeSignIn(partner, partnerEmail);
-  await expect(partner.getByRole("heading", { name: `Join ${familyName}` })).toBeVisible();
+  await expect(partner.getByRole("heading", { name: "Join Daniel's family" })).toBeVisible();
   await expect(partner.getByText("Ask Daniel for the family passphrase.")).toBeVisible();
   await joinWithPassphrase(partner, "Maria");
   await expect(partner).toHaveURL(/\/dashboard$/);

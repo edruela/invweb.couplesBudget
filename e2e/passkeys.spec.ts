@@ -78,28 +78,33 @@ test("wrong passphrases explain the tries left, then pause unlocking", async ({ 
   const second = await newDevice(browser);
   await signInOnNewDevice(second, email);
   const passphrase = second.getByLabel("Family passphrase");
+  // Next's route announcer is also role=alert; read the unlock form's message only.
+  const message = second
+    .getByRole("alert")
+    .filter({ hasNotText: /^$/ })
+    .filter({
+      hasText: /passphrase|tries? left|Too many/,
+    });
   const unlock = second.getByRole("button", { name: "Unlock", exact: true });
 
   await passphrase.fill("not the family passphrase");
   await unlock.click();
-  await expect(second.getByRole("alert")).toContainText("That passphrase isn't right.");
-  await expect(second.getByRole("alert")).toContainText("4 tries left");
+  await expect(message).toContainText("That passphrase isn't right.");
+  await expect(message).toContainText("4 tries left");
 
   for (const left of [3, 2, 1]) {
     await passphrase.fill(`still wrong ${left} times`);
     await unlock.click();
-    await expect(second.getByRole("alert")).toContainText(
-      left === 1 ? "1 try left" : `${left} tries left`,
-    );
+    await expect(message).toContainText(left === 1 ? "1 try left" : `${left} tries left`);
   }
   await passphrase.fill("wrong for the fifth time");
   await unlock.click();
-  await expect(second.getByRole("alert")).toContainText("Too many wrong passphrases.");
+  await expect(message).toContainText("Too many wrong passphrases.");
 
   // Even the right passphrase waits now.
   await passphrase.fill(FAMILY_PASSPHRASE);
   await unlock.click();
-  await expect(second.getByRole("alert")).toContainText("Too many wrong passphrases.");
+  await expect(message).toContainText("Too many wrong passphrases.");
   await expect(second).toHaveURL(/\/unlock/);
 });
 
@@ -129,6 +134,11 @@ test("signing out clears the unlock cookie and locks family pages", async ({ bro
   expect(await unlockCookie(page)).toBeTruthy();
 
   await signOut(page);
+  expect(await unlockCookie(page)).toBeUndefined();
+  await expect(page.getByText("You've signed out.", { exact: false })).toBeVisible();
+  // The sign-in page must not sign the person straight back in with passkey autofill (the
+  // virtual authenticator approves without asking, like some real authenticators).
+  await page.waitForTimeout(2_000);
   expect(await unlockCookie(page)).toBeUndefined();
   await page.goto("/dashboard");
   await expect(page).toHaveURL(/\/signin/);

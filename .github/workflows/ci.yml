@@ -32,6 +32,10 @@ jobs:
       AUTH_SECRET: ci-only-secret-not-used-anywhere-else
       AUTH_TRUST_HOST: "true"
       EMAIL_FROM: "Couples Budget <no-reply@example.com>"
+      KEY_PROVIDER: local
+      # CI-only master key for the local key provider; protects throwaway test data only.
+      LOCAL_KEY_PROVIDER_KEY: "Y2ktb25seS1sb2NhbC1rZXktcHJvdmlkZXIta2V5ISE="
+      DEMO_FAMILY_PASSPHRASE: "rivera family demo 2027"
 
     steps:
       - uses: actions/checkout@v4

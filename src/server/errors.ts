@@ -15,7 +15,12 @@ export type ServiceErrorCode =
   | "expense_not_active"
   | "expense_exists"
   | "partner_missing"
-  | "budget_not_approved";
+  | "budget_not_approved"
+  // Family encryption (docs/encryption.md)
+  | "family_locked"
+  | "wrong_passphrase"
+  | "unlock_locked"
+  | "passphrase_too_weak";
 
 /** An expected failure the UI turns into a translated message (`errors.<code>`). */
 export class ServiceError extends Error {

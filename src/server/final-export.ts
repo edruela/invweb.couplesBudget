@@ -6,11 +6,12 @@ import { buildFinalCsv } from "@/domain/final-csv";
 import { buildFinalReport } from "@/domain/final-report";
 import { formatMoney } from "@/domain/money";
 import { DEFAULT_LOCALE, isSupportedLocale } from "@/i18n/config";
+import type { Actor } from "./crypto";
 import { ServiceError } from "./errors";
 import { requireFinalData, type FinalData } from "./final";
 import { renderReportPdf } from "./final-pdf";
 import { httpStatusFor, type ApiError } from "./http";
-import { getSessionUser } from "./session";
+import { getActor } from "./session";
 
 const NO_STORE = { "Cache-Control": "no-store" };
 
@@ -26,8 +27,8 @@ export interface ExportFile {
 }
 
 /** The approved budget as CSV: one row per expense, then the summary rows. */
-export async function finalCsv(userId: string): Promise<ExportFile> {
-  const data = await requireFinalData(userId);
+export async function finalCsv(actor: Actor): Promise<ExportFile> {
+  const data = await requireFinalData(actor);
   const t = await getTranslations({ locale: localeOf(data), namespace: "final.export" });
   return {
     body: buildFinalCsv(data.budget, {
@@ -41,8 +42,8 @@ export async function finalCsv(userId: string): Promise<ExportFile> {
 }
 
 /** The approved budget as a PDF, built from the same view model as the page and the CSV. */
-export async function finalPdf(userId: string): Promise<ExportFile> {
-  const data = await requireFinalData(userId);
+export async function finalPdf(actor: Actor): Promise<ExportFile> {
+  const data = await requireFinalData(actor);
   const t = await getTranslations({ locale: localeOf(data), namespace: "final" });
   const translate = (key: string, values?: Record<string, string | number>) =>
     t(key as never, values as never);
@@ -73,16 +74,16 @@ export async function finalPdf(userId: string): Promise<ExportFile> {
  * A file download for the signed-in user: 401 without a session, the service error's status
  * (403 outsider, 409 not approved) as JSON, otherwise the file as an attachment.
  */
-export async function fileRoute(run: (userId: string) => Promise<ExportFile>) {
-  const user = await getSessionUser();
-  if (!user) {
+export async function fileRoute(run: (actor: Actor) => Promise<ExportFile>) {
+  const actor = await getActor();
+  if (!actor) {
     return NextResponse.json<ApiError>(
       { error: "unauthorized" },
       { status: 401, headers: NO_STORE },
     );
   }
   try {
-    const file = await run(user.id);
+    const file = await run(actor);
     const body = typeof file.body === "string" ? file.body : Buffer.from(file.body);
     return new Response(body, {
       headers: {

@@ -39,7 +39,11 @@
     "expense_not_active": "Restore this expense first, then you can change it.",
     "expense_exists": "There's already an expense with this category and subcategory. Find it in the list, or restore it if it was removed.",
     "partner_missing": "Both partners need to be in the family for the joint review.",
-    "budget_not_approved": "The budget isn't approved yet. It can be exported or reopened once you've both approved it."
+    "budget_not_approved": "The budget isn't approved yet. It can be exported or reopened once you've both approved it.",
+    "family_locked": "Your family's budget is locked on this device. Unlock it with your passkey to continue.",
+    "wrong_passphrase": "That family passphrase isn't right. Check it with your partner and try again.",
+    "unlock_locked": "Too many wrong passphrases. For your family's safety, please wait 15 minutes and try again.",
+    "passphrase_too_weak": "Choose a family passphrase of at least 12 characters that isn't one character repeated."
   },
   "signIn": {
     "title": "Sign in to Couples Budget",
@@ -47,7 +51,8 @@
     "emailLabel": "Email address",
     "submit": "Email me a sign-in link",
     "error": "We couldn't send the sign-in link. Check the email address and try again.",
-    "invalidEmail": "Enter a valid email address."
+    "invalidEmail": "Enter a valid email address.",
+    "signedOut": "You've signed out. Your family's budget is locked on this device."
   },
   "checkEmail": {
     "title": "Check your email",
@@ -77,7 +82,6 @@
     "passkeyHint": "When you continue, your device asks for your passkey to protect the family budget."
   },
   "invite": {
-    "title": "Join {family}",
     "body": "{inviter} invited you to plan your household budget together.",
     "forEmail": "This invite is for {email}.",
     "signInToAccept": "Sign in to accept",
@@ -88,7 +92,8 @@
     "toDashboard": "Go to your dashboard",
     "notFoundTitle": "Invite not found",
     "passphraseIntro": "Ask {inviter} for the family passphrase. You only type it once, to join. After that, your passkey unlocks the budget.",
-    "passkeyHint": "When you continue, your device asks for your passkey."
+    "passkeyHint": "When you continue, your device asks for your passkey.",
+    "titleByInviter": "Join {inviter}'s family"
   },
   "dashboard": {
     "title": "Your {year} family budget",
@@ -1009,8 +1014,9 @@
       "problems": {
         "required": "Enter the family passphrase.",
         "too_short": "Use at least 12 characters.",
-        "all_same": "Use more than one character.",
-        "mismatch": "The two passphrases don't match."
+        "mismatch": "The two passphrases don't match.",
+        "one_character": "Use more than one character.",
+        "too_long": "Keep it under 1,024 characters."
       },
       "understoodRequired": "Tick the box to confirm you understand."
     }

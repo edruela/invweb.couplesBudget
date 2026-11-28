@@ -212,3 +212,40 @@ sign-out actions).
   isolation suites with encryption on.
 - E2E uses Chrome's virtual authenticator (CDP `WebAuthn.addVirtualAuthenticator` with
   `hasPrf: true`) for passkeys, plus one without PRF to check the guidance page.
+
+## Implementation notes (data layer)
+
+Where the code lives and the details the sections above leave open.
+
+- `src/server/crypto/primitives.ts` (AES-GCM, HKDF, HMAC, Argon2id), `providers/` (adapters and
+  registry, see `docs/key-providers.md`), `core.ts` (app key, identity cipher, family cipher, key
+  wraps, session unlock, attempt limit; no `server-only`, so the seed and e2e helpers use it),
+  `index.ts` (the app's bindings: `familyCrypto`, `identity`, `familyKeys`, `sessionUnlock`).
+  `src/server/records.ts` lists each table's encrypted columns and their AAD names.
+- Row ids are made in app code with `newId()` (`src/lib/ids.ts`): cuid-like, and later ids sort
+  after earlier ones, so "oldest first, then by id" stays stable.
+- AADs: family data `<table>.<column>|<familyId>|<rowId>`; user name/email
+  `User.<column>|-|<userId>` (app key, no family); invite email `Invite.email|<familyId>|<inviteId>`
+  (app key); recovery wrap `FamilyKeyWrap.recovery|<familyId>|recovery`; passkey wrap
+  `FamilyKeyWrap.passkey|<familyId>|<credentialId>`; session unlock
+  `Session.unlockWrapped|<familyId>|<base64url(SHA-256(session token))>`.
+- Blind indexes are hex HMAC-SHA-256: `lineKey` = HMAC(family lookup key,
+  `"expense-line:" + lower(trim(category)) + U+001F + lower(trim(subcategory))`), `emailHash` =
+  HMAC(app lookup key, `"email:" + lower(trim(email))`).
+- The `local` provider's `ciphertext` is the `v1.` text format; its `keyRef` is `local:` plus a
+  fingerprint of the master key, so a wrong master key fails with a clear error.
+- Attempt limit: an attempt is counted before the Argon2id check (parallel guesses can't exceed
+  it). Wrong 1–4 → `wrong_passphrase`; the 5th wrong one and every attempt while locked →
+  `unlock_locked`; a right one resets the count. Joining by invite has no membership yet, so its
+  attempts are counted on the **Invite** row (`Invite.failedUnlocks`, `Invite.unlockLockedUntil`,
+  migration `20261128130000_invite_unlock_attempts`).
+- The invite preview can't show the family name (it is under the family key, which the invitee
+  only gets with the passphrase): `getInvitePreview` returns `familyName: null`.
+- `unlockWithPasskey` also returns null when the PRF output doesn't open the credential's wrap,
+  so the user is asked for the passphrase once and the wrap is rewritten.
+- Every family service needs an unlocked actor (`family_locked` otherwise, HTTP 423), including
+  ones that only change plain columns (take, release, submit, approve, revoke an invite). Only
+  `getFamilyLanguage` (the language isn't secret) and `getInvitePreview` work without the key.
+- `setSessionUnlock(familyId, familyKey)` in `src/server/session.ts` stores the unlock wrap and
+  sets `cb_unlock` (httpOnly, SameSite=Lax, Secure in production, no max-age: it ends with the
+  browser session, the Auth.js session can outlive it and then asks for the passkey again).

@@ -11,18 +11,20 @@
  */
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
+import { TEST_PASSPHRASE } from "@/test/factories";
 import {
   expectNoLeak,
   isolationWorld,
   PLANNER_CSV,
   snapshotFamily,
-  type Actor,
+  type ActorRole,
   type Outcome,
   type Victim,
 } from "@/test/isolation-world";
 import * as board from "./board";
 import * as commitments from "./commitments";
 import * as dashboard from "./dashboard";
+import type { Actor } from "./crypto";
 import { ServiceError } from "./errors";
 import * as families from "./families";
 import * as final from "./final";
@@ -40,12 +42,14 @@ const EXEMPT: Record<string, string> = {
 interface ServiceCase {
   /** `<module>.<export>` */
   name: string;
-  /** Calls the service as `userId`, passing the victim's ids wherever the input has room. */
-  call: (userId: string, y: Victim) => Promise<unknown>;
+  /** Calls the service as `actor`, passing the victim's ids wherever the input has room. */
+  call: (actor: Actor, y: Victim) => Promise<unknown>;
   /** As a signed-in user without a family. Defaults to `{ rejects: "not_member" }`. */
   outsider?: Outcome;
   /** As a member of another family in the state where the call would otherwise succeed. */
-  member: { as: Actor; expect: Outcome };
+  member: { as: ActorRole; expect: Outcome };
+  /** As a member of another family whose session isn't unlocked. Defaults to `{ rejects: "family_locked" }`. */
+  locked?: Outcome;
 }
 
 const ownOnly = "acts on the caller's own family; the victim's ids in the input are ignored";
@@ -66,10 +70,12 @@ export const SERVICE_CASES: ServiceCase[] = [
         yourName: "Me",
         currency: "USD",
         year: 2027,
+        passphrase: TEST_PASSPHRASE,
         ...fid(y),
       }),
     outsider: { resolves: "a user without a family creates their own" },
     member: { as: "planner", expect: { rejects: "already_in_family" } },
+    locked: { rejects: "already_in_family" },
   },
   {
     name: "families.getFamilySettings",
@@ -95,9 +101,10 @@ export const SERVICE_CASES: ServiceCase[] = [
   },
   {
     name: "families.getFamilyLanguage",
-    call: (u) => families.getFamilyLanguage(u),
+    call: (u) => families.getFamilyLanguage(u.userId),
     outsider: { resolves: "nothing to show", check: (r) => expect(r).toBeNull() },
     member: { as: "planner", expect: { resolves: reads } },
+    locked: { resolves: "the language isn't secret: the unlock page needs it" },
   },
 
   // ---------- invites ----------
@@ -113,12 +120,13 @@ export const SERVICE_CASES: ServiceCase[] = [
   },
   {
     name: "invites.getInvitePreview",
-    call: (u, y) => invites.getInvitePreview(y.inviteToken, u),
+    call: (u, y) => invites.getInvitePreview(y.inviteToken, u.userId),
     outsider: {
       resolves: "the preview is for whoever holds the link",
-      mayShowVictim: "the invite link shows its holder the family and inviter names, by design",
+      mayShowVictim: "the invite link shows its holder the inviter's name and the invited email",
       check: (r) => {
-        expect(r).toMatchObject({ status: "invite_wrong_email" });
+        // The family name is encrypted with the family key: never in the preview.
+        expect(r).toMatchObject({ status: "invite_wrong_email", familyName: null });
         expect(Object.keys(r as object).sort()).toEqual(
           ["familyName", "invitedEmail", "inviterName", "status", "userName"].sort(),
         );
@@ -128,16 +136,27 @@ export const SERVICE_CASES: ServiceCase[] = [
       as: "planner",
       expect: {
         resolves: "the preview is for whoever holds the link",
-        mayShowVictim: "the invite link shows its holder the family and inviter names, by design",
+        mayShowVictim: "the invite link shows its holder the inviter's name and the invited email",
         check: (r) => expect(r).toMatchObject({ status: "invite_wrong_email" }),
       },
+    },
+    locked: {
+      resolves: "the preview needs no family key",
+      mayShowVictim: "the invite link shows its holder the inviter's name and the invited email",
+      check: (r) => expect(r).toMatchObject({ status: "invite_wrong_email" }),
     },
   },
   {
     name: "invites.acceptInvite",
-    call: (u, y) => invites.acceptInvite(u, { token: y.inviteToken, yourName: "Eve" }),
+    call: (u, y) =>
+      invites.acceptInvite(u, {
+        token: y.inviteToken,
+        yourName: "Eve",
+        passphrase: TEST_PASSPHRASE,
+      }),
     outsider: { rejects: "invite_wrong_email" },
     member: { as: "planner", expect: { rejects: "invite_wrong_email" } },
+    locked: { rejects: "invite_wrong_email" },
   },
 
   // ---------- imports ----------
@@ -312,7 +331,7 @@ export const SERVICE_CASES: ServiceCase[] = [
 
 const world = isolationWorld("isolation");
 let y: Victim;
-let actors: Record<Actor, string>;
+let actors: Record<ActorRole, string>;
 let before: Awaited<ReturnType<typeof snapshotFamily>>;
 
 beforeAll(async () => {
@@ -362,7 +381,19 @@ describe("a signed-in user without a family", () => {
     const label = "rejects" in outcome ? `gets ${outcome.rejects}` : outcome.resolves;
     it(`${c.name}: ${label}`, async () => {
       const stranger = await world.stranger();
-      await expectOutcome(() => c.call(stranger, y), outcome);
+      await expectOutcome(() => c.call(world.as(stranger), y), outcome);
+      expect(await snapshotFamily(y.familyId)).toEqual(before);
+    });
+  }
+});
+
+describe("a member of another family whose session isn't unlocked", () => {
+  for (const c of SERVICE_CASES) {
+    const outcome = c.locked ?? { rejects: "family_locked" };
+    const label = "rejects" in outcome ? `gets ${outcome.rejects}` : outcome.resolves;
+    it(`${c.name} (as ${c.member.as}, locked): ${label}`, async () => {
+      const actor = world.locked(actors[c.member.as]);
+      await expectOutcome(() => c.call(actor, y), outcome);
       expect(await snapshotFamily(y.familyId)).toEqual(before);
     });
   }
@@ -373,7 +404,7 @@ describe("a member of another family, passing this family's ids", () => {
     const outcome = c.member.expect;
     const label = "rejects" in outcome ? `gets ${outcome.rejects}` : outcome.resolves;
     it(`${c.name} (as ${c.member.as}): ${label}`, async () => {
-      await expectOutcome(() => c.call(actors[c.member.as], y), outcome);
+      await expectOutcome(() => c.call(world.as(actors[c.member.as]), y), outcome);
       expect(await snapshotFamily(y.familyId)).toEqual(before);
     });
   }

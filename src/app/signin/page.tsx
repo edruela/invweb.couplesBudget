@@ -29,9 +29,9 @@ async function requestLink(formData: FormData) {
 export default async function SignInPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; callbackUrl?: string }>;
+  searchParams: Promise<{ error?: string; callbackUrl?: string; signedOut?: string }>;
 }) {
-  const { error, callbackUrl: rawCallback } = await searchParams;
+  const { error, callbackUrl: rawCallback, signedOut } = await searchParams;
   const callbackUrl = safeCallbackUrl(rawCallback);
   if ((await auth())?.user) redirect(callbackUrl);
   const t = await getTranslations("signIn");
@@ -41,8 +41,14 @@ export default async function SignInPage({
     <main className="mx-auto flex min-h-screen max-w-md flex-col justify-center px-6 py-10">
       <Logo />
       <h1 className="mt-8 text-2xl font-bold">{t("title")}</h1>
-      <p className="mt-2 text-muted">{t("intro")}</p>
-      <PasskeySignIn next={callbackUrl} />
+      {signedOut ? (
+        <p role="status" className="mt-2 font-medium text-partner-b">
+          {t("signedOut")}
+        </p>
+      ) : (
+        <p className="mt-2 text-muted">{t("intro")}</p>
+      )}
+      <PasskeySignIn next={callbackUrl} autofill={!signedOut} />
       <h2 className="mt-8 text-lg font-bold">{tp("emailTitle")}</h2>
       <p className="mt-1 text-sm text-muted">{tp("emailHint")}</p>
       <form action={requestLink} className="mt-4 flex flex-col gap-3" noValidate>

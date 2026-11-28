@@ -1,22 +1,41 @@
 /**
- * Family passphrase rules (docs/encryption.md): at least 12 characters, not all the same
- * character, typed twice, plus a friendly strength hint. Pure; used by the forms and actions.
+ * Family passphrase rules (docs/encryption.md): at least 12 characters, at most 1024, not one
+ * character repeated, typed twice, plus a friendly strength hint. Pure; shared by the forms,
+ * the actions and the server (which re-checks with `checkPassphrase`).
  */
 
-export const PASSPHRASE_MIN_LENGTH = 12;
+export const MIN_PASSPHRASE_LENGTH = 12;
+export const MAX_PASSPHRASE_LENGTH = 1024;
+/** Kept for the forms. */
+export const PASSPHRASE_MIN_LENGTH = MIN_PASSPHRASE_LENGTH;
 
-export type PassphraseProblem = "required" | "too_short" | "all_same" | "mismatch";
+/** Problems the server checks. */
+export type PassphraseRuleProblem = "too_short" | "too_long" | "one_character";
+/** Problems the forms show (adds an empty field and a mismatched confirmation). */
+export type PassphraseProblem = "required" | PassphraseRuleProblem | "mismatch";
 
-/** Counts user-perceived characters, so an emoji counts once. */
+/** Counts user-perceived characters (after NFC), so emoji and accents count once. */
+function chars(value: string): string[] {
+  return Array.from(value.normalize("NFC"));
+}
+
 function length(value: string): number {
-  return Array.from(value).length;
+  return chars(value).length;
+}
+
+export function checkPassphrase(passphrase: string): PassphraseRuleProblem | null {
+  const list = chars(passphrase);
+  if (list.length < MIN_PASSPHRASE_LENGTH) return "too_short";
+  if (list.length > MAX_PASSPHRASE_LENGTH) return "too_long";
+  if (new Set(list).size === 1) return "one_character";
+  return null;
 }
 
 /** The first problem with a new passphrase and its confirmation, or null when it's fine. */
 export function passphraseProblem(passphrase: string, confirm?: string): PassphraseProblem | null {
   if (passphrase.length === 0) return "required";
-  if (length(passphrase) < PASSPHRASE_MIN_LENGTH) return "too_short";
-  if (new Set(Array.from(passphrase)).size === 1) return "all_same";
+  const rule = checkPassphrase(passphrase);
+  if (rule) return rule;
   if (confirm !== undefined && confirm !== passphrase) return "mismatch";
   return null;
 }
@@ -55,7 +74,7 @@ export type PassphraseStrength = "weak" | "fair" | "strong";
  */
 export function passphraseStrength(passphrase: string): PassphraseStrength {
   const len = length(passphrase);
-  if (len < PASSPHRASE_MIN_LENGTH || new Set(Array.from(passphrase)).size < 5) return "weak";
+  if (len < MIN_PASSPHRASE_LENGTH || new Set(chars(passphrase)).size < 5) return "weak";
   const kinds = [/[a-z]/, /[A-Z]/, /[0-9]/, /[^A-Za-z0-9\s]/].filter((re) =>
     re.test(passphrase),
   ).length;

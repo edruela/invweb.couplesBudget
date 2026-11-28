@@ -3,16 +3,21 @@
  * tenant isolation and privacy before the joint review.
  */
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { expenseKey } from "@/domain/import";
 import { db } from "@/lib/db";
-import { testWorld } from "@/test/factories";
+import { expenseBySubcategory, insertExpenses, testWorld } from "@/test/factories";
 import { addExpense, getBoard, releaseExpense, submitBoard, takeExpense } from "./board";
 import { saveCommitment } from "./commitments";
 import { getDashboard } from "./dashboard";
+import type { Actor } from "./crypto";
 import { ServiceError } from "./errors";
 
-const session = vi.hoisted(() => ({ userId: null as string | null }));
+const session = vi.hoisted(() => ({
+  userId: null as string | null,
+  /** Set to the test world's `as` once it exists: the signed-in user as an unlocked Actor. */
+  actorOf: (userId: string): Actor => ({ userId, familyKey: null }),
+}));
 vi.mock("./session", () => ({
+  getActor: async () => (session.userId ? session.actorOf(session.userId) : null),
   getSessionUser: async () =>
     session.userId ? { id: session.userId, email: "x@example.test", name: null } : null,
 }));
@@ -21,6 +26,7 @@ const { GET: getBoardRoute } = await import("@/app/api/board/route");
 const { POST: takeRoute } = await import("@/app/api/board/take/route");
 
 const world = testWorld("board");
+session.actorOf = world.as;
 
 afterAll(async () => {
   await world.cleanup();
@@ -52,26 +58,18 @@ async function planningCouple(options: { commit?: boolean } = {}) {
     where: { id: couple.budgetYearId },
     data: { status: "planning" },
   });
-  await db.expense.createMany({
-    data: ROWS.map((row) => ({
-      familyId: couple.familyId,
-      budgetYearId: couple.budgetYearId,
-      ...row,
-      lineKey: expenseKey(row.category, row.subcategory),
-      previousAmount: row.amount - 1000,
-      source: "import" as const,
-      createdBy: couple.owner,
-    })),
-  });
-  const expenses = await db.expense.findMany({ where: { budgetYearId: couple.budgetYearId } });
-  const id = (subcategory: string) => expenses.find((e) => e.subcategory === subcategory)!.id;
+  const ids = await insertExpenses(
+    couple,
+    ROWS.map((row) => ({ ...row, previousAmount: row.amount - 1000, createdBy: couple.owner })),
+  );
+  const id = (subcategory: string) => ids[ROWS.findIndex((r) => r.subcategory === subcategory)]!;
   if (options.commit !== false) {
-    await saveCommitment(couple.owner, {
+    await saveCommitment(world.as(couple.owner), {
       regularMonthly: "4,517.29",
       specialAnnual: "8,023.71",
       intent: "submit",
     });
-    await saveCommitment(couple.partner, {
+    await saveCommitment(world.as(couple.partner), {
       regularMonthly: "3,200",
       specialAnnual: "9,000",
       intent: "submit",
@@ -81,29 +79,29 @@ async function planningCouple(options: { commit?: boolean } = {}) {
 }
 
 const takenBy = async (userId: string, expenseId: string) =>
-  (await getBoard(userId)).cards.find((c) => c.id === expenseId)?.takenBy;
+  (await getBoard(world.as(userId))).cards.find((c) => c.id === expenseId)?.takenBy;
 
 describe("taking and releasing", () => {
   it("gives an expense to the first partner, and refuses the second", async () => {
     const { owner, partner, id } = await planningCouple();
-    await takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" });
+    await takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" });
 
     expect(await takenBy(owner, id("Mortgage"))).toBe("me");
     expect(await takenBy(partner, id("Mortgage"))).toBe("partner");
     await expectError(
-      takeExpense(partner, { expenseId: id("Mortgage"), lane: "regular" }),
+      takeExpense(world.as(partner), { expenseId: id("Mortgage"), lane: "regular" }),
       "expense_taken",
     );
     // Taking your own card again changes nothing.
-    await takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" });
+    await takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" });
     expect(await db.allocation.count({ where: { expenseId: id("Mortgage") } })).toBe(1);
   });
 
   it("lets only one of two simultaneous takes win", async () => {
     const { owner, partner, id } = await planningCouple();
     const results = await Promise.allSettled([
-      takeExpense(owner, { expenseId: id("Groceries"), lane: "regular" }),
-      takeExpense(partner, { expenseId: id("Groceries"), lane: "regular" }),
+      takeExpense(world.as(owner), { expenseId: id("Groceries"), lane: "regular" }),
+      takeExpense(world.as(partner), { expenseId: id("Groceries"), lane: "regular" }),
     ]);
     expect(results.filter((r) => r.status === "fulfilled")).toHaveLength(1);
     const rejected = results.find((r) => r.status === "rejected") as PromiseRejectedResult;
@@ -113,7 +111,7 @@ describe("taking and releasing", () => {
 
   it("answers a conflicting take with HTTP 409 and the up-to-date board", async () => {
     const { owner, partner, id } = await planningCouple();
-    await takeExpense(owner, { expenseId: id("Internet"), lane: "regular" });
+    await takeExpense(world.as(owner), { expenseId: id("Internet"), lane: "regular" });
 
     session.userId = partner;
     const response = await takeRoute(
@@ -142,45 +140,52 @@ describe("taking and releasing", () => {
   it("only accepts a card in the lane matching its bucket", async () => {
     const { owner, id } = await planningCouple();
     await expectError(
-      takeExpense(owner, { expenseId: id("Mortgage"), lane: "special" }),
+      takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "special" }),
       "wrong_lane",
     );
     await expectError(
-      takeExpense(owner, { expenseId: id("Summer holiday"), lane: "regular" }),
+      takeExpense(world.as(owner), { expenseId: id("Summer holiday"), lane: "regular" }),
       "wrong_lane",
     );
     await expectError(
-      takeExpense(owner, { expenseId: id("Mortgage"), lane: "backlog" }),
+      takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "backlog" }),
       "wrong_lane",
     );
-    await takeExpense(owner, { expenseId: id("Summer holiday"), lane: "special" });
+    await takeExpense(world.as(owner), { expenseId: id("Summer holiday"), lane: "special" });
     expect(await takenBy(owner, id("Summer holiday"))).toBe("me");
   });
 
   it("lets a partner release only their own expenses during planning", async () => {
     const { owner, partner, id } = await planningCouple();
-    await takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" });
-    await expectError(releaseExpense(partner, { expenseId: id("Mortgage") }), "not_your_expense");
+    await takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" });
+    await expectError(
+      releaseExpense(world.as(partner), { expenseId: id("Mortgage") }),
+      "not_your_expense",
+    );
     expect(await takenBy(owner, id("Mortgage"))).toBe("me");
 
-    await releaseExpense(owner, { expenseId: id("Mortgage") });
+    await releaseExpense(world.as(owner), { expenseId: id("Mortgage") });
     expect(await takenBy(owner, id("Mortgage"))).toBeNull();
-    await takeExpense(partner, { expenseId: id("Mortgage"), lane: "regular" });
+    await takeExpense(world.as(partner), { expenseId: id("Mortgage"), lane: "regular" });
     expect(await takenBy(partner, id("Mortgage"))).toBe("me");
   });
 
   it("needs a submitted commitment before taking cards", async () => {
     const { owner, id } = await planningCouple({ commit: false });
     await expectError(
-      takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" }),
+      takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" }),
       "commitment_required",
     );
-    await saveCommitment(owner, { regularMonthly: "100", specialAnnual: "", intent: "draft" });
+    await saveCommitment(world.as(owner), {
+      regularMonthly: "100",
+      specialAnnual: "",
+      intent: "draft",
+    });
     await expectError(
-      takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" }),
+      takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" }),
       "commitment_required",
     );
-    const board = await getBoard(owner);
+    const board = await getBoard(world.as(owner));
     expect(board).toMatchObject({ editable: false, lockReason: "commitment_required" });
   });
 
@@ -189,7 +194,7 @@ describe("taking and releasing", () => {
     for (const status of ["setup", "review", "approved"] as const) {
       await db.budgetYear.update({ where: { id: budgetYearId }, data: { status } });
       await expectError(
-        takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" }),
+        takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" }),
         "board_closed",
       );
     }
@@ -202,14 +207,14 @@ describe("taking and releasing", () => {
       where: { id: id("Groceries") },
       data: { state: "missing_from_import" },
     });
-    const board = await getBoard(owner);
+    const board = await getBoard(world.as(owner));
     expect(board.cards.map((c) => c.subcategory).sort()).toEqual([
       "Mortgage",
       "Property tax",
       "Summer holiday",
     ]);
     await expectError(
-      takeExpense(owner, { expenseId: id("Internet"), lane: "regular" }),
+      takeExpense(world.as(owner), { expenseId: id("Internet"), lane: "regular" }),
       "expense_not_found",
     );
   });
@@ -218,13 +223,13 @@ describe("taking and releasing", () => {
 describe("meters", () => {
   it("shows the partner's own commitment against what they took, with trends", async () => {
     const { owner, id } = await planningCouple();
-    await takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" });
-    await takeExpense(owner, { expenseId: id("Groceries"), lane: "regular" });
-    await takeExpense(owner, { expenseId: id("Internet"), lane: "regular" });
-    await takeExpense(owner, { expenseId: id("Summer holiday"), lane: "special" });
-    await takeExpense(owner, { expenseId: id("Property tax"), lane: "special" });
+    await takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" });
+    await takeExpense(world.as(owner), { expenseId: id("Groceries"), lane: "regular" });
+    await takeExpense(world.as(owner), { expenseId: id("Internet"), lane: "regular" });
+    await takeExpense(world.as(owner), { expenseId: id("Summer holiday"), lane: "special" });
+    await takeExpense(world.as(owner), { expenseId: id("Property tax"), lane: "special" });
 
-    const board = await getBoard(owner);
+    const board = await getBoard(world.as(owner));
     expect(board.meters?.regular).toMatchObject({
       commitment: 451729,
       allocated: 315000,
@@ -247,14 +252,15 @@ describe("meters", () => {
 
 describe("adding expenses", () => {
   it("creates a card in the backlog, or creates and takes it in a bucket lane", async () => {
-    const { owner, partner } = await planningCouple();
-    await addExpense(owner, {
+    const couple = await planningCouple();
+    const { owner, partner } = couple;
+    await addExpense(world.as(owner), {
       category: "Kids",
       subcategory: "Piano lessons",
       amount: "120",
       lane: "regular",
     });
-    await addExpense(partner, {
+    await addExpense(world.as(partner), {
       category: "Home",
       subcategory: "New roof",
       amount: "$7,500",
@@ -262,7 +268,7 @@ describe("adding expenses", () => {
       lane: "backlog",
     });
 
-    const forDaniel = await getBoard(owner);
+    const forDaniel = await getBoard(world.as(owner));
     expect(forDaniel.cards.find((c) => c.subcategory === "Piano lessons")).toMatchObject({
       bucket: "regular",
       amount: 12000,
@@ -275,16 +281,16 @@ describe("adding expenses", () => {
       isNew: true,
       takenBy: null,
     });
-    const forMaria = await getBoard(partner);
+    const forMaria = await getBoard(world.as(partner));
     expect(forMaria.cards.find((c) => c.subcategory === "Piano lessons")?.takenBy).toBe("partner");
-    const piano = await db.expense.findFirstOrThrow({ where: { subcategory: "Piano lessons" } });
+    const piano = await expenseBySubcategory(couple, "Piano lessons");
     expect(piano).toMatchObject({ source: "manual", createdBy: owner });
   });
 
   it("refuses a category and subcategory that already exist, whatever the case", async () => {
     const { owner } = await planningCouple();
     await expectError(
-      addExpense(owner, {
+      addExpense(world.as(owner), {
         category: "housing",
         subcategory: " MORTGAGE ",
         amount: "10",
@@ -293,7 +299,7 @@ describe("adding expenses", () => {
       "duplicate_expense",
     );
     await expect(
-      addExpense(owner, { category: "", subcategory: "x", amount: "0", lane: "regular" }),
+      addExpense(world.as(owner), { category: "", subcategory: "x", amount: "0", lane: "regular" }),
     ).rejects.toMatchObject({
       code: "invalid_input",
       fields: { category: "required", amount: "not_above_zero" },
@@ -304,30 +310,38 @@ describe("adding expenses", () => {
 describe("submitting the board", () => {
   it("locks the board, and starts the review when both partners have submitted", async () => {
     const { owner, partner, budgetYearId, id } = await planningCouple();
-    await takeExpense(owner, { expenseId: id("Mortgage"), lane: "regular" });
+    await takeExpense(world.as(owner), { expenseId: id("Mortgage"), lane: "regular" });
 
-    expect(await submitBoard(owner)).toEqual({ status: "planning" });
-    const locked = await getBoard(owner);
+    expect(await submitBoard(world.as(owner))).toEqual({ status: "planning" });
+    const locked = await getBoard(world.as(owner));
     expect(locked).toMatchObject({
       boardSubmitted: true,
       editable: false,
       lockReason: "board_locked",
     });
-    expect((await getBoard(partner)).partnerBoardSubmitted).toBe(true);
+    expect((await getBoard(world.as(partner))).partnerBoardSubmitted).toBe(true);
     await expectError(
-      takeExpense(owner, { expenseId: id("Groceries"), lane: "regular" }),
+      takeExpense(world.as(owner), { expenseId: id("Groceries"), lane: "regular" }),
       "board_locked",
     );
-    await expectError(releaseExpense(owner, { expenseId: id("Mortgage") }), "board_locked");
     await expectError(
-      addExpense(owner, { category: "a", subcategory: "b", amount: "1", lane: "regular" }),
+      releaseExpense(world.as(owner), { expenseId: id("Mortgage") }),
       "board_locked",
     );
-    await expectError(submitBoard(owner), "board_locked");
+    await expectError(
+      addExpense(world.as(owner), {
+        category: "a",
+        subcategory: "b",
+        amount: "1",
+        lane: "regular",
+      }),
+      "board_locked",
+    );
+    await expectError(submitBoard(world.as(owner)), "board_locked");
 
     // Maria can still plan until she submits.
-    await takeExpense(partner, { expenseId: id("Groceries"), lane: "regular" });
-    expect(await submitBoard(partner)).toEqual({ status: "review" });
+    await takeExpense(world.as(partner), { expenseId: id("Groceries"), lane: "regular" });
+    expect(await submitBoard(world.as(partner))).toEqual({ status: "review" });
     const year = await db.budgetYear.findUniqueOrThrow({ where: { id: budgetYearId } });
     expect(year.status).toBe("review");
     expect(await db.boardSubmission.count({ where: { budgetYearId } })).toBe(2);
@@ -335,7 +349,7 @@ describe("submitting the board", () => {
 
   it("needs a submitted commitment", async () => {
     const { owner } = await planningCouple({ commit: false });
-    await expectError(submitBoard(owner), "commitment_required");
+    await expectError(submitBoard(world.as(owner)), "commitment_required");
   });
 });
 
@@ -343,17 +357,25 @@ describe("tenant isolation", () => {
   it("refuses people outside the family", async () => {
     const { id } = await planningCouple();
     const outsider = await world.newUser("outsider");
-    await expectError(getBoard(outsider), "not_member");
+    await expectError(getBoard(world.as(outsider)), "not_member");
     await expectError(
-      takeExpense(outsider, { expenseId: id("Mortgage"), lane: "regular" }),
+      takeExpense(world.as(outsider), { expenseId: id("Mortgage"), lane: "regular" }),
       "not_member",
     );
-    await expectError(releaseExpense(outsider, { expenseId: id("Mortgage") }), "not_member");
     await expectError(
-      addExpense(outsider, { category: "a", subcategory: "b", amount: "1", lane: "backlog" }),
+      releaseExpense(world.as(outsider), { expenseId: id("Mortgage") }),
       "not_member",
     );
-    await expectError(submitBoard(outsider), "not_member");
+    await expectError(
+      addExpense(world.as(outsider), {
+        category: "a",
+        subcategory: "b",
+        amount: "1",
+        lane: "backlog",
+      }),
+      "not_member",
+    );
+    await expectError(submitBoard(world.as(outsider)), "not_member");
 
     session.userId = outsider;
     const response = await getBoardRoute();
@@ -365,15 +387,18 @@ describe("tenant isolation", () => {
     const riveras = await planningCouple();
     const others = await planningCouple();
     await expectError(
-      takeExpense(others.owner, { expenseId: riveras.id("Mortgage"), lane: "regular" }),
+      takeExpense(world.as(others.owner), { expenseId: riveras.id("Mortgage"), lane: "regular" }),
       "expense_not_found",
     );
-    await takeExpense(riveras.owner, { expenseId: riveras.id("Mortgage"), lane: "regular" });
+    await takeExpense(world.as(riveras.owner), {
+      expenseId: riveras.id("Mortgage"),
+      lane: "regular",
+    });
     await expectError(
-      releaseExpense(others.owner, { expenseId: riveras.id("Mortgage") }),
+      releaseExpense(world.as(others.owner), { expenseId: riveras.id("Mortgage") }),
       "expense_not_found",
     );
-    const theirIds = (await getBoard(others.owner)).cards.map((c) => c.id);
+    const theirIds = (await getBoard(world.as(others.owner))).cards.map((c) => c.id);
     expect(theirIds).not.toContain(riveras.id("Mortgage"));
     expect(theirIds).toHaveLength(ROWS.length);
     expect(await takenBy(riveras.owner, riveras.id("Mortgage"))).toBe("me");
@@ -384,13 +409,13 @@ describe("privacy before the joint review", () => {
   it("never returns the other partner's commitment, meters or totals", async () => {
     const { owner: daniel, partner: maria, budgetYearId } = await planningCouple();
     // Two cards with distinctive amounts, so Daniel's totals are distinctive too.
-    await addExpense(daniel, {
+    await addExpense(world.as(daniel), {
       category: "Kids",
       subcategory: "Violin",
       amount: "1,234.56",
       lane: "regular",
     });
-    await addExpense(daniel, {
+    await addExpense(world.as(daniel), {
       category: "Kids",
       subcategory: "Chess club",
       amount: "2,345.67",
@@ -410,7 +435,7 @@ describe("privacy before the joint review", () => {
 
     for (const status of ["planning", "setup"] as const) {
       await db.budgetYear.update({ where: { id: budgetYearId }, data: { status } });
-      const board = await getBoard(maria);
+      const board = await getBoard(world.as(maria));
       expect(board.commitment).toMatchObject({ regularMonthly: 320000, specialAnnual: 900000 });
       expect(board.meters?.regular.allocated).toBe(0);
       // Daniel's cards show only as the expense plus the flag.
@@ -429,7 +454,7 @@ describe("privacy before the joint review", () => {
 
       session.userId = maria;
       const route = await (await getBoardRoute()).text();
-      const responses = JSON.stringify([board, await getDashboard(maria)]) + route;
+      const responses = JSON.stringify([board, await getDashboard(world.as(maria))]) + route;
       for (const value of danielValues) expect(responses).not.toContain(value);
     }
   });

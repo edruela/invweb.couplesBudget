@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  checkPassphrase,
   newPassphraseFieldProblems,
   newPassphraseInput,
   passphraseProblem,
@@ -42,7 +43,7 @@ describe("passphraseProblem", () => {
   });
 
   it("refuses a passphrase of one repeated character", () => {
-    expect(passphraseProblem("aaaaaaaaaaaaaaaa")).toBe("all_same");
+    expect(passphraseProblem("aaaaaaaaaaaaaaaa")).toBe("one_character");
   });
 
   it("checks the confirmation when given", () => {
@@ -64,5 +65,27 @@ describe("passphraseStrength", () => {
   it("is strong for long multi-word or mixed phrases", () => {
     expect(passphraseStrength("blue river morning coffee")).toBe("strong");
     expect(passphraseStrength("Rivera-Budget-2027!")).toBe("strong");
+  });
+});
+
+describe("checkPassphrase (server rules)", () => {
+  it("accepts 12 or more characters", () => {
+    expect(checkPassphrase("correct horse")).toBeNull();
+    expect(checkPassphrase("abcdefghijkl")).toBeNull();
+  });
+
+  it("rejects fewer than 12 characters, counting characters not code units", () => {
+    expect(checkPassphrase("abcdefghijk")).toBe("too_short");
+    expect(checkPassphrase("")).toBe("too_short");
+    expect(checkPassphrase("🔑🔑🔑🔑🔑🔑a")).toBe("too_short");
+  });
+
+  it("rejects one character repeated", () => {
+    expect(checkPassphrase("aaaaaaaaaaaaaaaa")).toBe("one_character");
+    expect(checkPassphrase("            ")).toBe("one_character");
+  });
+
+  it("rejects absurdly long input", () => {
+    expect(checkPassphrase("ab".repeat(600))).toBe("too_long");
   });
 });

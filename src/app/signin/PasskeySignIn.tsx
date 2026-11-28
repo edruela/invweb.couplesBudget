@@ -17,7 +17,7 @@ import {
  * "Sign in with passkey": one tap signs in and unlocks the family budget. Where the browser
  * supports it, passkeys are also offered in the email field's autofill (conditional UI).
  */
-export function PasskeySignIn({ next }: { next: string }) {
+export function PasskeySignIn({ next, autofill = true }: { next: string; autofill?: boolean }) {
   const t = useTranslations("passkeys.signIn");
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -40,7 +40,10 @@ export function PasskeySignIn({ next }: { next: string }) {
   }
 
   useEffect(() => {
-    // Autofill: waits quietly until the person picks a passkey from the email field.
+    // Autofill: waits quietly until the person picks a passkey from the email field. Not right
+    // after signing out: an authenticator that approves without asking (or a shared device's
+    // autofill) must not sign the person straight back in.
+    if (!autofill) return;
     let active = true;
     signInWithPasskey({ next, conditional: true }).then((result) => {
       if (active && !done.current) finish(result, true);
@@ -50,7 +53,7 @@ export function PasskeySignIn({ next }: { next: string }) {
       cancelPendingPasskeyRequest();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [next]);
+  }, [next, autofill]);
 
   async function signIn() {
     cancelPendingPasskeyRequest();

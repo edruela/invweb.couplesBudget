@@ -119,17 +119,20 @@ model Membership {
 }
 
 model Invite {
-  id          String    @id @default(cuid())
-  familyId    String
-  emailEnc    String
-  emailHash   String
+  id                String    @id @default(cuid())
+  familyId          String
+  emailEnc          String
+  emailHash         String
   // SHA-256 of the token in the invite link. The raw token is only ever in the email.
-  tokenHash   String    @unique
-  invitedById String
-  expiresAt   DateTime
-  acceptedAt  DateTime?
-  acceptedBy  String?
-  createdAt   DateTime  @default(now())
+  tokenHash         String    @unique
+  invitedById       String
+  expiresAt         DateTime
+  acceptedAt        DateTime?
+  acceptedBy        String?
+  createdAt         DateTime  @default(now())
+  /// Wrong family passphrases entered for this invite; 5 lock it for 15 minutes.
+  failedUnlocks     Int       @default(0)
+  unlockLockedUntil DateTime?
 
   family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 

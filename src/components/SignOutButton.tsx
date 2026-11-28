@@ -6,7 +6,7 @@ export async function SignOutButton() {
   const t = await getTranslations("nav");
   return (
     <form action={signOutAction}>
-      <input type="hidden" name="redirectTo" value="/signin" />
+      <input type="hidden" name="redirectTo" value="/signin?signedOut=1" />
       <button
         type="submit"
         className="min-h-11 rounded-lg px-3 text-sm font-semibold text-ink hover:bg-canvas focus-visible:outline-2 focus-visible:outline-partner-a"

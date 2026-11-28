@@ -1,5 +1,7 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { putCoupleIntoReview, withDb } from "./db";
+import { newId } from "../src/lib/ids";
+import { encryptCommitment } from "../src/server/records";
+import { familyCryptoOf, membershipOf, putCoupleIntoReview, withDb } from "./db";
 import { createCouple, createFamilyAs, signInAs, uniqueEmail } from "./helpers";
 
 /**
@@ -92,12 +94,7 @@ async function victimFamily(browser: Parameters<typeof createCouple>[0]): Promis
   const { expenseIds } = await putCoupleIntoReview(couple.ownerEmail, couple.partnerEmail);
   await couple.owner.context().close();
   await couple.partner.context().close();
-  const familyId = await withDb(async (db) => {
-    const m = await db.membership.findFirstOrThrow({
-      where: { user: { email: couple.ownerEmail } },
-    });
-    return m.familyId;
-  });
+  const familyId = await withDb(async (db) => (await membershipOf(db, couple.ownerEmail)).familyId);
   return {
     familyId,
     expenseIds,
@@ -133,16 +130,18 @@ async function plannerOutsider(page: Page) {
   const email = uniqueEmail("planner");
   await createFamilyAs(page, email, "Pat", `Planner ${Date.now()}`);
   await withDb(async (db) => {
-    const m = await db.membership.findFirstOrThrow({ where: { user: { email } } });
+    const m = await membershipOf(db, email);
     const year = await db.budgetYear.findFirstOrThrow({ where: { familyId: m.familyId } });
     await db.budgetYear.update({ where: { id: year.id }, data: { status: "planning" } });
+    const crypto = await familyCryptoOf(db, m.familyId);
+    const id = newId();
     await db.commitment.create({
       data: {
+        id,
         familyId: m.familyId,
         budgetYearId: year.id,
         userId: m.userId,
-        regularMonthly: 100000,
-        specialAnnual: 100000,
+        ...encryptCommitment(crypto, id, { regularMonthly: 100000, specialAnnual: 100000 }),
         status: "submitted",
       },
     });

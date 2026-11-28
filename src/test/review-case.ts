@@ -28,9 +28,12 @@
  */
 // Relative imports: the end-to-end tests load this file outside Next.js.
 import type { Slot } from "../domain/family";
-import { expenseKey, type Bucket } from "../domain/import";
+import type { Bucket } from "../domain/import";
 import type { Cover, ExpenseState } from "../domain/review";
 import type { PrismaClient } from "../generated/prisma/client";
+import { newId } from "../lib/ids";
+import { familyCipher } from "../server/crypto/core";
+import { encryptCommitment, encryptNewExpense, encryptSplit } from "../server/records";
 
 export type CaseKey =
   | "rent"
@@ -107,26 +110,37 @@ export const CASE_EXPENSES: CaseExpense[] = [
 
 /**
  * Writes the test case into a family whose two partners have joined, and moves the year into
- * the joint review as if both partners had submitted their commitments and boards.
- * Returns the expense ids by key.
+ * the joint review as if both partners had submitted their commitments and boards. Values are
+ * encrypted with the family key, like the app does. Returns the expense ids by key.
  */
 export async function seedReviewCase(
   db: PrismaClient,
-  ids: { familyId: string; budgetYearId: string; owner: string; partner: string },
+  ids: {
+    familyId: string;
+    budgetYearId: string;
+    owner: string;
+    partner: string;
+    familyKey: Uint8Array;
+  },
 ): Promise<Record<CaseKey, string>> {
   const { familyId, budgetYearId } = ids;
+  const crypto = familyCipher(familyId, ids.familyKey);
   const userOf = (slot: Slot) => (slot === "A" ? ids.owner : ids.partner);
   const scope = { familyId, budgetYearId };
 
   return db.$transaction(async (tx) => {
     for (const slot of ["A", "B"] as const) {
+      const where = { budgetYearId_userId: { budgetYearId, userId: userOf(slot) } };
+      const existing = await tx.commitment.findUnique({ where, select: { id: true } });
+      const id = existing?.id ?? newId();
+      const amounts = encryptCommitment(crypto, id, CASE_COMMITMENTS[slot]);
       await tx.commitment.upsert({
-        where: { budgetYearId_userId: { budgetYearId, userId: userOf(slot) } },
-        create: { ...scope, userId: userOf(slot), ...CASE_COMMITMENTS[slot], status: "submitted" },
-        update: { ...CASE_COMMITMENTS[slot], status: "submitted" },
+        where,
+        create: { id, ...scope, userId: userOf(slot), ...amounts, status: "submitted" },
+        update: { ...amounts, status: "submitted" },
       });
       await tx.boardSubmission.upsert({
-        where: { budgetYearId_userId: { budgetYearId, userId: userOf(slot) } },
+        where,
         create: { ...scope, userId: userOf(slot) },
         update: {},
       });
@@ -134,32 +148,33 @@ export async function seedReviewCase(
 
     const idsByKey = {} as Record<CaseKey, string>;
     for (const x of CASE_EXPENSES) {
-      const expense = await tx.expense.create({
+      const id = newId();
+      await tx.expense.create({
         data: {
+          id,
           ...scope,
-          category: x.category,
-          subcategory: x.subcategory,
-          lineKey: expenseKey(x.category, x.subcategory),
+          ...encryptNewExpense(crypto, id, x),
           bucket: x.bucket,
-          amount: x.amount,
           source: x.source,
           state: x.state,
           createdBy: ids.owner,
         },
       });
-      idsByKey[x.key] = expense.id;
+      idsByKey[x.key] = id;
       if (x.cover.kind === "single") {
         await tx.allocation.create({
-          data: {
-            ...scope,
-            expenseId: expense.id,
-            mode: "single",
-            ownerUserId: userOf(x.cover.slot),
-          },
+          data: { ...scope, expenseId: id, mode: "single", ownerUserId: userOf(x.cover.slot) },
         });
       } else if (x.cover.kind === "split") {
+        const allocationId = newId();
         await tx.allocation.create({
-          data: { ...scope, expenseId: expense.id, mode: "split", splitPercentA: x.cover.percentA },
+          data: {
+            id: allocationId,
+            ...scope,
+            expenseId: id,
+            mode: "split",
+            splitPercentAEnc: encryptSplit(crypto, allocationId, x.cover.percentA),
+          },
         });
       }
     }
