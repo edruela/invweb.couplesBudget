@@ -1,9 +1,9 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
   pull_request:
+  # Pushes to main and releases run these checks from deploy.yml before deploying.
+  workflow_call:
 
 concurrency:
   group: ci-${{ github.ref }}

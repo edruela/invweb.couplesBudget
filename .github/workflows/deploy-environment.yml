@@ -1,0 +1,120 @@
+name: Deploy environment
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: dev or prod (a GitHub environment with the variables and secrets in infra/README.md)
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ steps.release.outputs.url }}
+    # One deploy per environment at a time; never cancel one halfway through.
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+
+    env:
+      GCP_PROJECT_ID: ${{ vars.GCP_PROJECT_ID }}
+      GCP_REGION: ${{ vars.GCP_REGION || 'us-east4' }}
+      TF_IN_AUTOMATION: "true"
+      TF_VAR_environment: ${{ inputs.environment }}
+      TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
+      TF_VAR_region: ${{ vars.GCP_REGION || 'us-east4' }}
+      TF_VAR_neon_region: ${{ vars.NEON_REGION || 'aws-us-east-1' }}
+      TF_VAR_neon_org_id: ${{ vars.NEON_ORG_ID }}
+      TF_VAR_neon_max_cu: ${{ vars.NEON_MAX_CU || '0.25' }}
+      TF_VAR_max_instances: ${{ vars.CLOUD_RUN_MAX_INSTANCES || '2' }}
+      TF_VAR_custom_domain: ${{ vars.CUSTOM_DOMAIN }}
+      TF_VAR_email_from: ${{ vars.EMAIL_FROM }}
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Check environment settings
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          TF_VAR_email_server: ${{ secrets.EMAIL_SERVER }}
+        run: |
+          missing=()
+          for name in GCP_PROJECT_ID TF_VAR_email_from TF_VAR_email_server NEON_API_KEY; do
+            [ -n "${!name}" ] || missing+=("$name")
+          done
+          [ -n "${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ] || missing+=(GCP_WORKLOAD_IDENTITY_PROVIDER)
+          [ -n "${{ vars.GCP_SERVICE_ACCOUNT }}" ] || missing+=(GCP_SERVICE_ACCOUNT)
+          [ -n "${{ vars.TF_STATE_BUCKET }}" ] || missing+=(TF_STATE_BUCKET)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing settings in the '${{ inputs.environment }}' GitHub environment: ${missing[*]} (see infra/README.md)"
+            exit 1
+          fi
+
+      - uses: google-github-actions/auth@c200f3691d83b41bf9bbd8638997a462592937ed # v2.1.13
+        with:
+          workload_identity_provider: ${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}
+
+      - uses: google-github-actions/setup-gcloud@e427ad8a34f8676edf47cf7d7925499adf3eb74f # v2.2.1
+
+      - uses: hashicorp/setup-terraform@b9cd54a3c349d3f38e8881555d616ced269862dd # v3.1.2
+        with:
+          terraform_wrapper: false
+
+      - name: Terraform apply (infrastructure)
+        working-directory: infra/app
+        env:
+          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          TF_VAR_email_server: ${{ secrets.EMAIL_SERVER }}
+        run: |
+          terraform init -input=false \
+            -backend-config="bucket=${{ vars.TF_STATE_BUCKET }}" \
+            -backend-config="prefix=app"
+          terraform apply -input=false -auto-approve
+
+      - name: Read Terraform outputs
+        id: tf
+        working-directory: infra/app
+        run: |
+          echo "service=$(terraform output -raw service_name)" >> "$GITHUB_OUTPUT"
+          echo "repository=$(terraform output -raw image_repository)" >> "$GITHUB_OUTPUT"
+          echo "url=$(terraform output -raw app_url)" >> "$GITHUB_OUTPUT"
+
+      - name: Build and push the image
+        id: image
+        run: |
+          image="${{ steps.tf.outputs.repository }}/app:${GITHUB_SHA}"
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          docker build -t "$image" .
+          docker push "$image"
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: Apply database migrations
+        run: |
+          npm ci
+          DATABASE_URL="$(terraform -chdir=infra/app output -raw database_url_direct)"
+          echo "::add-mask::$DATABASE_URL"
+          export DATABASE_URL
+          npm run db:deploy
+
+      - name: Deploy to Cloud Run
+        id: release
+        run: |
+          gcloud run deploy "${{ steps.tf.outputs.service }}" \
+            --image "${{ steps.image.outputs.image }}" \
+            --region "$GCP_REGION" --project "$GCP_PROJECT_ID" --quiet
+          echo "url=${{ steps.tf.outputs.url }}" >> "$GITHUB_OUTPUT"
+          echo "Deployed ${GITHUB_SHA::7} to ${{ inputs.environment }}: ${{ steps.tf.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"

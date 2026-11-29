@@ -1,0 +1,27 @@
+name: Deploy
+
+# Trunk-based: every push to main deploys to dev; publishing a GitHub release deploys that tag
+# to prod. Both run the full CI checks first. Settings and secrets come from the GitHub
+# environment (dev or prod); see infra/README.md.
+
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+  id-token: write # Workload Identity Federation to Google Cloud
+
+jobs:
+  ci:
+    if: github.event_name != 'release' || !github.event.release.prerelease
+    uses: ./.github/workflows/ci.yml
+
+  deploy:
+    needs: ci
+    uses: ./.github/workflows/deploy-environment.yml
+    with:
+      environment: ${{ github.event_name == 'release' && 'prod' || 'dev' }}
+    secrets: inherit

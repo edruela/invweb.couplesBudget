@@ -10,3 +10,4 @@ package-lock.json
 CLAUDE.md
 KICKOFF.md
 .claude
+**/.terraform
