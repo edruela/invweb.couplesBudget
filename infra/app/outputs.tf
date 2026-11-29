@@ -12,7 +12,7 @@ output "image_repository" {
 }
 
 output "runtime_service_account" {
-  value = google_service_account.runtime.email
+  value = local.runtime_sa_email
 }
 
 # Read by the deploy workflow to run `prisma migrate deploy`; never printed.

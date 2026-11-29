@@ -30,5 +30,5 @@ resource "google_secret_manager_secret_iam_member" "runtime" {
   for_each  = local.runtime_secrets
   secret_id = google_secret_manager_secret.runtime[each.key].id
   role      = "roles/secretmanager.secretAccessor"
-  member    = google_service_account.runtime.member
+  member    = local.runtime_sa_member
 }

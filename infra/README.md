@@ -22,10 +22,10 @@ the Neon console, and upgrade to Launch if you get close.
 
 ## Layout
 
-| Folder            | Applied by                                                    | What it manages                                                                                                                 |
-| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `infra/bootstrap` | a project owner, **once per environment**, from a workstation | APIs, Artifact Registry, the GitHub Actions service account and its roles, Workload Identity Federation, budget alert           |
-| `infra/app`       | **GitHub Actions** on every deploy                            | Neon project, KMS key ring and key, runtime service account, Secret Manager secrets, Cloud Run service, optional domain mapping |
+| Folder            | Applied by                                                    | What it manages                                                                                                                           |
+| ----------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `infra/bootstrap` | a project owner, **once per environment**, from a workstation | APIs, Artifact Registry, the GitHub Actions and runtime service accounts and their roles, Workload Identity Federation, budget alert      |
+| `infra/app`       | **GitHub Actions** on every deploy                            | Neon project, KMS key ring and key, the runtime account's permissions, Secret Manager secrets, Cloud Run service, optional domain mapping |
 
 Every setting for `infra/app` comes from the GitHub environment's variables and secrets (below).
 Terraform state lives in a private, versioned GCS bucket per environment. It contains secrets (the
@@ -134,8 +134,8 @@ new passkeys.
 - **The KMS key is irreplaceable**: without it no row or backup can be decrypted. Terraform has
   `prevent_destroy` on it and on the Neon project, and destroyed key versions stay recoverable
   for 30 days. Never remove those guards.
-- The CI account can manage the app's resources but has no project IAM admin role, so it can't
-  grant itself more access.
+- The CI account can manage the app's resources but has no project IAM or service account admin
+  role, so it can't grant itself more access. It can act as the runtime account only.
 - Neon is reached over the internet with TLS (`sslmode=require`) and a generated password. Family
   data is encrypted before it reaches the database (`docs/encryption.md`), so the database alone
   reveals nothing readable.

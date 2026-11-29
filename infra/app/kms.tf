@@ -23,5 +23,5 @@ resource "google_kms_crypto_key" "family_keys" {
 resource "google_kms_crypto_key_iam_member" "runtime" {
   crypto_key_id = google_kms_crypto_key.family_keys.id
   role          = "roles/cloudkms.cryptoKeyEncrypterDecrypter"
-  member        = google_service_account.runtime.member
+  member        = local.runtime_sa_member
 }
