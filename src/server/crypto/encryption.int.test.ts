@@ -258,7 +258,8 @@ describe("the family passphrase", () => {
       data: { unlockLockedUntil: new Date(Date.now() - 1000) },
     });
     expect(same(await attempt(TEST_PASSPHRASE), couple.familyKey)).toBe(true);
-  });
+    // About a dozen Argon2id derivations: more than the default 5 s on a busy machine.
+  }, 30_000);
 
   it("counts parallel guesses: no more than 5 get checked", async () => {
     const couple = await world.couple();
@@ -276,7 +277,8 @@ describe("the family passphrase", () => {
     );
     expect(codes.filter((c) => c === "wrong_passphrase").length).toBeLessThanOrEqual(4);
     expect(codes).toContain("unlock_locked");
-  });
+    // Up to eight Argon2id derivations at once: more than the default 5 s on a busy machine.
+  }, 30_000);
 });
 
 describe("passkey wraps", () => {
