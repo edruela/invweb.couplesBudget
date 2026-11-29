@@ -1,6 +1,8 @@
 import "server-only";
+import { newId } from "@/lib/ids";
 import { z } from "zod";
 import {
+  expenseKey,
   totalsByBucket,
   validateImport,
   type FileProblem,
@@ -15,7 +17,16 @@ import {
 } from "@/domain/import-merge";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { familyCrypto, type Actor, type FamilyCipher } from "./crypto";
 import { ServiceError } from "./errors";
+import {
+  decryptExpense,
+  decryptFileName,
+  encryptExpense,
+  encryptFileName,
+  encryptNewExpense,
+  EXPENSE_ENC_SELECT,
+} from "./records";
 import { currentBudgetYear, requireFamilyContext, type FamilyContext } from "./tenant";
 
 /** Upload limit. A family's file has a few dozen rows; this leaves plenty of room. */
@@ -70,23 +81,40 @@ async function openYear(ctx: FamilyContext) {
 }
 
 const EXISTING_SELECT = {
-  id: true,
-  lineKey: true,
-  category: true,
-  subcategory: true,
+  ...EXPENSE_ENC_SELECT,
   bucket: true,
-  amount: true,
-  previousAmount: true,
   source: true,
   state: true,
 } as const;
 
-function existingExpenses(
+/**
+ * The year's expenses, decrypted. `lineKey` here is the plain normalized key the import rows
+ * carry (`expenseKey`), not the stored blind index, so the merge can match on it in memory.
+ */
+async function existingExpenses(
   client: Pick<typeof db, "expense"> | Prisma.TransactionClient,
+  crypto: FamilyCipher,
   familyId: string,
   budgetYearId: string,
 ): Promise<ExistingExpense[]> {
-  return client.expense.findMany({ where: { familyId, budgetYearId }, select: EXISTING_SELECT });
+  const rows = await client.expense.findMany({
+    where: { familyId, budgetYearId },
+    select: EXISTING_SELECT,
+  });
+  return rows.map((row) => {
+    const plain = decryptExpense(crypto, row);
+    return {
+      id: row.id,
+      lineKey: expenseKey(plain.category, plain.subcategory),
+      category: plain.category,
+      subcategory: plain.subcategory,
+      bucket: row.bucket,
+      amount: plain.amount,
+      previousAmount: plain.previousAmount,
+      source: row.source,
+      state: row.state,
+    };
+  });
 }
 
 function analyse(raw: unknown, currency: string, existing: ExistingExpense[]) {
@@ -110,14 +138,16 @@ function rowsToImport(plan: ImportPlan): { row: ImportRow; change: RowChange }[]
 }
 
 /** Validates the file and shows what confirming would do. Saves nothing. */
-export async function previewImport(userId: string, raw: unknown): Promise<ImportPreview> {
+export async function previewImport(actor: Actor, raw: unknown): Promise<ImportPreview> {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const year = await openYear(ctx);
   const family = await db.family.findUniqueOrThrow({
     where: { id: ctx.familyId },
     select: { currency: true },
   });
-  const existing = await existingExpenses(db, ctx.familyId, year.id);
+  const existing = await existingExpenses(db, crypto, ctx.familyId, year.id);
   const { fileName, validation, plan } = analyse(raw, family.currency, existing);
 
   const toImport = rowsToImport(plan);
@@ -175,8 +205,10 @@ export interface ImportResult {
  * Saves the import. The file is validated and merged again here, so nothing from the preview
  * is trusted. The budget year row is locked so two partners importing at once can't interleave.
  */
-export async function confirmImport(userId: string, raw: unknown): Promise<ImportResult> {
+export async function confirmImport(actor: Actor, raw: unknown): Promise<ImportResult> {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const family = await db.family.findUniqueOrThrow({
     where: { id: ctx.familyId },
     select: { currency: true },
@@ -188,17 +220,19 @@ export async function confirmImport(userId: string, raw: unknown): Promise<Impor
     const locked = await tx.budgetYear.findUniqueOrThrow({ where: { id: year.id } });
     if (!IMPORT_OPEN.has(locked.status)) throw new ServiceError("import_closed");
 
-    const existing = await existingExpenses(tx, ctx.familyId, year.id);
+    const existing = await existingExpenses(tx, crypto, ctx.familyId, year.id);
     const { fileName, validation, plan } = analyse(raw, family.currency, existing);
     if (validation.fileProblems.length > 0) throw new ServiceError("invalid_input");
 
     const toImport = rowsToImport(plan);
     const skipped = validation.skipped.length + plan.manualConflicts.length;
+    const batchId = newId();
     const batch = await tx.importBatch.create({
       data: {
+        id: batchId,
         familyId: ctx.familyId,
         budgetYearId: year.id,
-        fileName,
+        fileNameEnc: encryptFileName(crypto, batchId, fileName),
         uploadedBy: userId,
         importedRows: toImport.length,
         skippedRows: skipped,
@@ -207,19 +241,19 @@ export async function confirmImport(userId: string, raw: unknown): Promise<Impor
 
     if (plan.add.length > 0) {
       await tx.expense.createMany({
-        data: plan.add.map((row) => ({
-          familyId: ctx.familyId,
-          budgetYearId: year.id,
-          category: row.category,
-          subcategory: row.subcategory,
-          lineKey: row.key,
-          bucket: row.bucket,
-          amount: row.amount,
-          previousAmount: row.previousAmount,
-          source: "import" as const,
-          createdBy: userId,
-          importBatchId: batch.id,
-        })),
+        data: plan.add.map((row) => {
+          const id = newId();
+          return {
+            id,
+            familyId: ctx.familyId,
+            budgetYearId: year.id,
+            ...encryptNewExpense(crypto, id, row),
+            bucket: row.bucket,
+            source: "import" as const,
+            createdBy: userId,
+            importBatchId: batch.id,
+          };
+        }),
       });
     }
 
@@ -228,11 +262,13 @@ export async function confirmImport(userId: string, raw: unknown): Promise<Impor
       await tx.expense.update({
         where: { id: expense.id, familyId: ctx.familyId },
         data: {
-          category: row.category,
-          subcategory: row.subcategory,
+          ...encryptExpense(crypto, expense.id, {
+            category: row.category,
+            subcategory: row.subcategory,
+            amount: row.amount,
+            previousAmount: row.previousAmount,
+          }),
           bucket: row.bucket,
-          amount: row.amount,
-          previousAmount: row.previousAmount,
           importBatchId: batch.id,
           ...(restored ? { state: "active" as const } : {}),
         },
@@ -275,8 +311,10 @@ export async function confirmImport(userId: string, raw: unknown): Promise<Impor
 }
 
 /** What the import page needs to know before a file is chosen. */
-export async function getImportPage(userId: string) {
+export async function getImportPage(actor: Actor) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const year = await currentBudgetYear(ctx);
   const family = await db.family.findUniqueOrThrow({
     where: { id: ctx.familyId },
@@ -286,7 +324,7 @@ export async function getImportPage(userId: string) {
     ? await db.importBatch.findFirst({
         where: { familyId: ctx.familyId, budgetYearId: year.id },
         orderBy: { createdAt: "desc" },
-        select: { fileName: true, createdAt: true },
+        select: { id: true, fileNameEnc: true, createdAt: true },
       })
     : null;
   return {
@@ -294,6 +332,8 @@ export async function getImportPage(userId: string) {
     open: !!year && IMPORT_OPEN.has(year.status),
     currency: family.currency,
     language: family.language,
-    lastImport,
+    lastImport: lastImport
+      ? { fileName: decryptFileName(crypto, lastImport), createdAt: lastImport.createdAt }
+      : null,
   };
 }

@@ -1,4 +1,5 @@
 import "server-only";
+import { newId } from "@/lib/ids";
 import { z } from "zod";
 import {
   boardMeters,
@@ -13,11 +14,20 @@ import {
 } from "@/domain/board";
 import type { BudgetYearStatus } from "@/domain/commitment";
 import type { Slot } from "@/domain/family";
-import { expenseKey, type Bucket } from "@/domain/import";
+import type { Bucket } from "@/domain/import";
 import { trendPercent } from "@/domain/import-merge";
 import { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { familyCrypto, type Actor } from "./crypto";
 import { ServiceError } from "./errors";
+import { displayName, familyMembers, type Member } from "./members";
+import {
+  byCategory,
+  decryptCommitment,
+  decryptExpense,
+  encryptNewExpense,
+  EXPENSE_ENC_SELECT,
+} from "./records";
 import { currentBudgetYear, requireFamilyContext, type FamilyContext } from "./tenant";
 
 export interface BoardPartner {
@@ -59,8 +69,10 @@ async function requireYear(ctx: FamilyContext) {
   return year;
 }
 
-export async function getBoard(userId: string): Promise<BoardView> {
+export async function getBoard(actor: Actor): Promise<BoardView> {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const year = await requireYear(ctx);
   const scope = { familyId: ctx.familyId, budgetYearId: year.id };
 
@@ -69,51 +81,61 @@ export async function getBoard(userId: string): Promise<BoardView> {
       where: { id: ctx.familyId },
       select: { currency: true, language: true },
     }),
-    db.membership.findMany({
-      where: { familyId: ctx.familyId },
-      select: { slot: true, user: { select: { id: true, name: true, email: true } } },
-    }),
+    familyMembers(ctx.familyId),
     // Only ever the signed-in partner's own commitment.
     db.commitment.findUnique({
       where: { budgetYearId_userId: { budgetYearId: year.id, userId } },
-      select: { familyId: true, status: true, regularMonthly: true, specialAnnual: true },
+      select: {
+        id: true,
+        familyId: true,
+        status: true,
+        regularMonthlyEnc: true,
+        specialAnnualEnc: true,
+      },
     }),
     db.boardSubmission.findMany({ where: scope, select: { userId: true } }),
     db.expense.findMany({
       where: { ...scope, state: "active" },
       select: {
-        id: true,
-        category: true,
-        subcategory: true,
+        ...EXPENSE_ENC_SELECT,
         bucket: true,
-        amount: true,
-        previousAmount: true,
         source: true,
         allocation: { select: { ownerUserId: true } },
       },
-      orderBy: [{ category: "asc" }, { subcategory: "asc" }],
     }),
   ]);
 
-  const mine = commitment && commitment.familyId === ctx.familyId ? commitment : null;
-  const memberOf = (member: (typeof members)[number]): BoardPartner => ({
-    name: member.user.name ?? member.user.email,
+  const mine =
+    commitment && commitment.familyId === ctx.familyId
+      ? { status: commitment.status, ...decryptCommitment(crypto, commitment) }
+      : null;
+  const memberOf = (member: Member): BoardPartner => ({
+    name: displayName(member.user),
     slot: member.slot,
   });
   const meMember = members.find((m) => m.user.id === userId);
   const partnerMember = members.find((m) => m.user.id !== userId);
 
-  const cards: BoardCard[] = expenses.map((e) => ({
-    id: e.id,
-    category: e.category,
-    subcategory: e.subcategory,
-    bucket: e.bucket,
-    amount: e.amount,
-    previousAmount: e.previousAmount,
-    trend: trendPercent(e.amount, e.previousAmount),
-    isNew: e.source === "manual",
-    takenBy: !e.allocation ? null : e.allocation.ownerUserId === userId ? "me" : "partner",
-  }));
+  const cards: BoardCard[] = expenses
+    .map((e) => {
+      const plain = decryptExpense(crypto, e);
+      return {
+        id: e.id,
+        category: plain.category,
+        subcategory: plain.subcategory,
+        bucket: e.bucket,
+        amount: plain.amount,
+        previousAmount: plain.previousAmount,
+        trend: trendPercent(plain.amount, plain.previousAmount),
+        isNew: e.source === "manual",
+        takenBy: !e.allocation
+          ? null
+          : e.allocation.ownerUserId === userId
+            ? ("me" as const)
+            : ("partner" as const),
+      };
+    })
+    .sort(byCategory);
 
   const boardSubmitted = submissions.some((s) => s.userId === userId);
   const rule = canEditBoard({
@@ -198,8 +220,10 @@ const takeInput = z.object({
 });
 
 /** Takes an expense into the partner's bucket lane. First come, first served. */
-export async function takeExpense(userId: string, raw: unknown) {
+export async function takeExpense(actor: Actor, raw: unknown) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  familyCrypto(actor, ctx); // Only an unlocked session can change the board.
   const input = takeInput.safeParse(raw);
   if (!input.success) throw new ServiceError("invalid_input");
 
@@ -241,8 +265,10 @@ export async function takeExpense(userId: string, raw: unknown) {
 const releaseInput = z.object({ expenseId: z.string().min(1).max(64) });
 
 /** Returns one of the partner's own expenses to the backlog. */
-export async function releaseExpense(userId: string, raw: unknown) {
+export async function releaseExpense(actor: Actor, raw: unknown) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  familyCrypto(actor, ctx); // Only an unlocked session can change the board.
   const input = releaseInput.safeParse(raw);
   if (!input.success) throw new ServiceError("invalid_input");
 
@@ -277,8 +303,10 @@ const addInput = z.object({
  * Adds a manual expense. Added in a bucket lane, it is created and taken by the partner at once;
  * added in the backlog it is free for either partner.
  */
-export async function addExpense(userId: string, raw: unknown) {
+export async function addExpense(actor: Actor, raw: unknown) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const input = addInput.safeParse(raw);
   if (!input.success) throw new ServiceError("invalid_input");
   const family = await db.family.findUniqueOrThrow({
@@ -288,7 +316,9 @@ export async function addExpense(userId: string, raw: unknown) {
   const parsed = parseNewExpense(input.data, { currency: family.currency });
   if (!parsed.ok) throw new ServiceError("invalid_input", parsed.fields);
   const { expense } = parsed;
-  const lineKey = expenseKey(expense.category, expense.subcategory);
+  const id = newId();
+  const encrypted = encryptNewExpense(crypto, id, expense);
+  const lineKey = encrypted.lineKey;
 
   try {
     return await db.$transaction(async (tx) => {
@@ -304,10 +334,11 @@ export async function addExpense(userId: string, raw: unknown) {
 
       const created = await tx.expense.create({
         data: {
+          id,
           familyId: ctx.familyId,
           budgetYearId: year.id,
-          ...expense,
-          lineKey,
+          bucket: expense.bucket,
+          ...encrypted,
           source: "manual",
           createdBy: userId,
         },
@@ -338,8 +369,10 @@ export async function addExpense(userId: string, raw: unknown) {
  * Submits the partner's board, which locks it. When both partners have submitted, the year moves
  * to the joint review in the same transaction.
  */
-export async function submitBoard(userId: string) {
+export async function submitBoard(actor: Actor) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  familyCrypto(actor, ctx); // Only an unlocked session can change the board.
   return db.$transaction(async (tx) => {
     const { year, facts } = await lockPlanner(tx, ctx);
     const board = canEditBoard(facts);

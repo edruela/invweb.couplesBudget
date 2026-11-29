@@ -4,6 +4,8 @@ import {
   expectNoHorizontalOverflow,
   completeSignIn,
   createFamilyAs,
+  joinWithPassphrase,
+  newDevice,
   readLink,
   signInAs,
   uniqueEmail,
@@ -18,7 +20,7 @@ test("two partners form a family, and a third user can't join or read it", async
   const familyName = `Family ${Date.now()}`;
 
   // The owner creates the family and invites the partner.
-  const owner = await (await browser.newContext()).newPage();
+  const owner = await newDevice(browser);
   await createFamilyAs(owner, ownerEmail, "Daniel", familyName);
   await expect(owner.getByRole("heading", { name: /Your \d{4} family budget/ })).toBeVisible();
   await expect(owner.getByText("Waiting for your partner")).toBeVisible();
@@ -31,16 +33,17 @@ test("two partners form a family, and a third user can't join or read it", async
   await expect(owner.getByText(`Invite sent to ${partnerEmail}`).first()).toBeVisible();
   const inviteLink = await readLink("invite", partnerEmail);
 
-  // The partner opens the invite, signs in and joins as partner B.
-  const partner = await (await browser.newContext()).newPage();
+  // The partner opens the invite, signs in, creates a passkey and joins as partner B with the
+  // family passphrase.
+  const partner = await newDevice(browser);
   await partner.goto(inviteLink);
-  await expect(partner.getByRole("heading", { name: `Join ${familyName}` })).toBeVisible();
+  await expect(partner.getByRole("heading", { name: "Join Daniel's family" })).toBeVisible();
   await expect(partner.getByText("Daniel invited you")).toBeVisible();
   await partner.getByRole("link", { name: "Sign in to accept" }).click();
   await completeSignIn(partner, partnerEmail);
-  await expect(partner.getByRole("heading", { name: `Join ${familyName}` })).toBeVisible();
-  await partner.getByLabel("Your name").fill("Maria");
-  await partner.getByRole("button", { name: "Join the family" }).click();
+  await expect(partner.getByRole("heading", { name: "Join Daniel's family" })).toBeVisible();
+  await expect(partner.getByText("Ask Daniel for the family passphrase.")).toBeVisible();
+  await joinWithPassphrase(partner, "Maria");
   await expect(partner).toHaveURL(/\/dashboard$/);
   await expect(partner.getByText(new RegExp(`${familyName} · \\d{4}`))).toBeVisible();
   await expect(partner.getByRole("heading", { name: "Maria (you)" })).toBeVisible();

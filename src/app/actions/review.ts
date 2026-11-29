@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import type { Actor } from "@/server/crypto";
 import { toActionState, type ActionState } from "@/server/action-state";
 import {
   addReviewExpense,
@@ -13,51 +14,51 @@ import {
   setRollover,
   withdrawApproval,
 } from "@/server/review";
-import { requireSessionUser } from "@/server/session";
+import { requireSignedInActor } from "@/server/session";
 
 /**
  * Joint review actions. Inputs are plain objects validated by the service (never trusted here),
  * and every successful change refreshes the page so the totals update.
  */
-async function run(service: (userId: string) => Promise<unknown>): Promise<ActionState> {
-  const user = await requireSessionUser();
-  const state = await toActionState(() => service(user.id));
+async function run(service: (actor: Actor) => Promise<unknown>): Promise<ActionState> {
+  const actor = await requireSignedInActor();
+  const state = await toActionState(() => service(actor));
   if (state.status === "ok") revalidatePath("/", "layout");
   return state;
 }
 
 export async function assignExpenseAction(input: unknown) {
-  return run((userId) => assignExpense(userId, input));
+  return run((actor) => assignExpense(actor, input));
 }
 
 export async function editExpenseAmountAction(input: unknown) {
-  return run((userId) => editExpenseAmount(userId, input));
+  return run((actor) => editExpenseAmount(actor, input));
 }
 
 export async function removeExpenseAction(input: unknown) {
-  return run((userId) => removeExpense(userId, input));
+  return run((actor) => removeExpense(actor, input));
 }
 
 export async function restoreExpenseAction(input: unknown) {
-  return run((userId) => restoreExpense(userId, input));
+  return run((actor) => restoreExpense(actor, input));
 }
 
 export async function addReviewExpenseAction(input: unknown) {
-  return run((userId) => addReviewExpense(userId, input));
+  return run((actor) => addReviewExpense(actor, input));
 }
 
 export async function setRolloverAction(input: unknown) {
-  return run((userId) => setRollover(userId, input));
+  return run((actor) => setRollover(actor, input));
 }
 
 export async function adjustCommitmentAction(input: unknown) {
-  return run((userId) => adjustCommitment(userId, input));
+  return run((actor) => adjustCommitment(actor, input));
 }
 
 export async function approveBudgetAction() {
-  return run((userId) => approveBudget(userId));
+  return run((actor) => approveBudget(actor));
 }
 
 export async function withdrawApprovalAction() {
-  return run((userId) => withdrawApproval(userId));
+  return run((actor) => withdrawApproval(actor));
 }

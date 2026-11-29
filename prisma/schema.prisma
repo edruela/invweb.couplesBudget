@@ -17,8 +17,10 @@ datasource db {
 
 model User {
   id            String    @id @default(cuid())
-  name          String?
-  email         String    @unique
+  // Encrypted with the app key (docs/encryption.md). Look users up by emailHash.
+  nameEnc       String?
+  emailEnc      String
+  emailHash     String    @unique
   emailVerified DateTime?
   image         String?
   createdAt     DateTime  @default(now())
@@ -27,6 +29,7 @@ model User {
   accounts    Account[]
   sessions    Session[]
   memberships Membership[]
+  passkeys    Passkey[]
 }
 
 model Account {
@@ -50,11 +53,14 @@ model Account {
 }
 
 model Session {
-  sessionToken String   @unique
-  userId       String
-  expires      DateTime
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  sessionToken   String   @unique
+  userId         String
+  expires        DateTime
+  /// The family key, encrypted with the per-browser unlock key held only in the cb_unlock cookie.
+  unlockWrapped  String?
+  unlockFamilyId String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 }
@@ -81,7 +87,7 @@ enum PartnerSlot {
 
 model Family {
   id        String   @id @default(cuid())
-  name      String
+  nameEnc   String
   currency  String   @default("USD") // ISO 4217
   language  String   @default("en") // BCP 47
   createdAt DateTime @default(now())
@@ -90,15 +96,19 @@ model Family {
   memberships Membership[]
   invites     Invite[]
   budgetYears BudgetYear[]
+  keyWraps    FamilyKeyWrap[]
 }
 
 model Membership {
-  id        String      @id @default(cuid())
-  familyId  String
-  userId    String
-  role      MemberRole
-  slot      PartnerSlot
-  createdAt DateTime    @default(now())
+  id                String      @id @default(cuid())
+  familyId          String
+  userId            String
+  role              MemberRole
+  slot              PartnerSlot
+  createdAt         DateTime    @default(now())
+  /// Wrong family passphrases in a row; 5 locks unlocking for 15 minutes.
+  failedUnlocks     Int         @default(0)
+  unlockLockedUntil DateTime?
 
   family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -109,20 +119,95 @@ model Membership {
 }
 
 model Invite {
-  id          String    @id @default(cuid())
-  familyId    String
-  email       String
+  id                String    @id @default(cuid())
+  familyId          String
+  emailEnc          String
+  emailHash         String
   // SHA-256 of the token in the invite link. The raw token is only ever in the email.
-  tokenHash   String    @unique
-  invitedById String
-  expiresAt   DateTime
-  acceptedAt  DateTime?
-  acceptedBy  String?
-  createdAt   DateTime  @default(now())
+  tokenHash         String    @unique
+  invitedById       String
+  expiresAt         DateTime
+  acceptedAt        DateTime?
+  acceptedBy        String?
+  createdAt         DateTime  @default(now())
+  /// Wrong family passphrases entered for this invite; 5 lock it for 15 minutes.
+  failedUnlocks     Int       @default(0)
+  unlockLockedUntil DateTime?
 
   family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
 
   @@index([familyId])
+  @@index([emailHash])
+}
+
+// ---------- Encryption keys (docs/encryption.md) ----------
+
+enum FamilyKeyWrapKind {
+  recovery
+  passkey
+}
+
+/// The family key, wrapped first by a passkey PRF output or the family passphrase, then by the
+/// key provider. One recovery wrap per family; one passkey wrap per partner credential.
+model FamilyKeyWrap {
+  id           String            @id @default(cuid())
+  familyId     String
+  kind         FamilyKeyWrapKind
+  userId       String?
+  credentialId String?           @unique
+  /// JSON WrappedKey from the key provider (provider, keyRef, ciphertext).
+  wrapped      Json
+  /// JSON key-derivation parameters: Argon2id params + salt (recovery) or HKDF salt (passkey).
+  kdf          Json
+  createdAt    DateTime          @default(now())
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+}
+
+/// The installation's app key (encrypts names and emails), wrapped by the key provider.
+model AppKey {
+  id        String   @id
+  wrapped   Json
+  createdAt DateTime @default(now())
+}
+
+/// WebAuthn credentials. Passkeys are required and must support the PRF extension.
+model Passkey {
+  id           String    @id @default(cuid())
+  userId       String
+  credentialId String    @unique
+  publicKey    Bytes
+  counter      BigInt    @default(0)
+  transports   String[]
+  deviceType   String
+  backedUp     Boolean
+  createdAt    DateTime  @default(now())
+  lastUsedAt   DateTime?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+enum WebAuthnPurpose {
+  registration
+  authentication
+}
+
+/// Short-lived, single-use WebAuthn challenges. Bound to one browser through the cb_webauthn
+/// cookie (only its SHA-256 is stored here) and, when someone is signed in, to that user.
+model WebAuthnChallenge {
+  id        String          @id @default(cuid())
+  tokenHash String          @unique
+  purpose   WebAuthnPurpose
+  challenge String
+  userId    String?
+  expiresAt DateTime
+  createdAt DateTime        @default(now())
+
+  @@index([expiresAt])
 }
 
 // ---------- Budget year ----------
@@ -161,15 +246,16 @@ enum CommitmentStatus {
 }
 
 model Commitment {
-  id             String           @id @default(cuid())
-  familyId       String
-  budgetYearId   String
-  userId         String
-  regularMonthly Int              @default(0) // minor units per month
-  specialAnnual  Int              @default(0) // minor units per year
-  status         CommitmentStatus @default(draft)
-  createdAt      DateTime         @default(now())
-  updatedAt      DateTime         @updatedAt
+  id                String           @id @default(cuid())
+  familyId          String
+  budgetYearId      String
+  userId            String
+  // Encrypted decimal strings of minor units.
+  regularMonthlyEnc String
+  specialAnnualEnc  String
+  status            CommitmentStatus @default(draft)
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
 
   budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
 
@@ -194,7 +280,7 @@ model ImportBatch {
   id           String   @id @default(cuid())
   familyId     String
   budgetYearId String
-  fileName     String
+  fileNameEnc  String
   uploadedBy   String
   importedRows Int
   skippedRows  Int
@@ -223,25 +309,27 @@ enum ExpenseState {
 }
 
 model Expense {
-  id             String        @id @default(cuid())
-  familyId       String
-  budgetYearId   String
-  category       String
-  subcategory    String
-  // lower(trim(category)) + U+001F + lower(trim(subcategory)), for imported and manual expenses
-  // alike: category + subcategory is unique within a budget year, case-insensitively, and a
-  // corrected import file is matched on it.
-  lineKey        String
-  bucket         Bucket
-  amount         Int // minor units: per month for regular, per year for special
-  previousAmount Int?
-  source         ExpenseSource
-  createdBy      String
-  importBatchId  String?
-  state          ExpenseState  @default(active)
-  removedReason  String?
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
+  id                String        @id @default(cuid())
+  familyId          String
+  budgetYearId      String
+  categoryEnc       String
+  subcategoryEnc    String
+  // HMAC (family lookup key) of lower(trim(category)) + U+001F + lower(trim(subcategory)), for
+  // imported and manual expenses alike: category + subcategory is unique within a budget year,
+  // case-insensitively, and a corrected import file is matched on it. A blind index: the
+  // database can enforce uniqueness without seeing the names.
+  lineKey           String
+  bucket            Bucket
+  // Encrypted decimal strings of minor units: per month for regular, per year for special.
+  amountEnc         String
+  previousAmountEnc String?
+  source            ExpenseSource
+  createdBy         String
+  importBatchId     String?
+  state             ExpenseState  @default(active)
+  removedReasonEnc  String?
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
 
   budgetYear   BudgetYear    @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
   importBatch  ImportBatch?  @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
@@ -258,15 +346,15 @@ enum AllocationMode {
 }
 
 model Allocation {
-  id           String         @id @default(cuid())
-  familyId     String
-  budgetYearId String
+  id               String         @id @default(cuid())
+  familyId         String
+  budgetYearId     String
   // Unique: the first partner to take an expense gets it.
-  expenseId    String         @unique
-  mode         AllocationMode @default(single)
-  ownerUserId  String?
-  splitPercentA Int?
-  takenAt      DateTime       @default(now())
+  expenseId        String         @unique
+  mode             AllocationMode @default(single)
+  ownerUserId      String?
+  splitPercentAEnc String?
+  takenAt          DateTime       @default(now())
 
   budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
   expense    Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
@@ -295,8 +383,8 @@ model ReviewEvent {
   userId       String
   expenseId    String?
   action       String
-  before       Json?
-  after        Json?
+  beforeEnc    String?
+  afterEnc     String?
   createdAt    DateTime @default(now())
 
   budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)

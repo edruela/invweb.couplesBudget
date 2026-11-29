@@ -1,13 +1,13 @@
 import "server-only";
-import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import Nodemailer from "next-auth/providers/nodemailer";
 import { getTranslations } from "next-intl/server";
 import { db } from "@/lib/db";
+import { encryptedPrismaAdapter } from "@/server/auth-adapter";
 import { sendMail } from "@/server/mailer";
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(db),
+  adapter: encryptedPrismaAdapter(db),
   session: { strategy: "database" },
   providers: [
     Nodemailer({

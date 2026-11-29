@@ -5,10 +5,11 @@
  */
 import { afterAll, describe, expect, it } from "vitest";
 import { db } from "@/lib/db";
-import { testWorld } from "@/test/factories";
+import { readExpenses, readReviewEvents, testWorld } from "@/test/factories";
 import { seedReviewCase } from "@/test/review-case";
 import { getDashboard } from "./dashboard";
 import { ServiceError } from "./errors";
+import { decryptExpense, decryptSplit } from "./records";
 import {
   addReviewExpense,
   adjustCommitment,
@@ -38,20 +39,39 @@ async function expectError(promise: Promise<unknown>, code: string, fields?: obj
   );
 }
 
+type Couple = Awaited<ReturnType<typeof world.couple>>;
+/** Couples by family id and budget year id, to decrypt their rows. */
+const couples = new Map<string, Couple>();
+
 async function reviewCouple() {
   const couple = await world.couple();
+  couples.set(couple.familyId, couple);
+  couples.set(couple.budgetYearId, couple);
   const ids = await seedReviewCase(db, couple);
   return { ...couple, ids };
 }
 
+/** An expense row with its values (and its allocation's split) decrypted. */
+async function expenseRow(id: string) {
+  const row = await db.expense.findUniqueOrThrow({ where: { id }, include: { allocation: true } });
+  const { crypto } = couples.get(row.familyId)!;
+  return {
+    ...row,
+    ...decryptExpense(crypto, row),
+    allocation: row.allocation && {
+      ...row.allocation,
+      splitPercentA: decryptSplit(crypto, row.allocation),
+    },
+  };
+}
+
 async function openPage(userId: string) {
-  const page = await getReviewPage(userId);
+  const page = await getReviewPage(world.as(userId));
   if (!page.open) throw new Error("review is not open");
   return page;
 }
 
-const events = (budgetYearId: string) =>
-  db.reviewEvent.findMany({ where: { budgetYearId }, orderBy: { createdAt: "asc" } });
+const events = (budgetYearId: string) => readReviewEvents(couples.get(budgetYearId)!);
 
 describe("reading the joint review", () => {
   it("shows the test case totals and groups to both partners", async () => {
@@ -100,7 +120,7 @@ describe("reading the joint review", () => {
         },
         data: { status },
       });
-      expect(await getReviewPage(partner)).toEqual({ open: false, year: 2027, status });
+      expect(await getReviewPage(world.as(partner))).toEqual({ open: false, year: 2027, status });
     }
   });
 
@@ -117,12 +137,15 @@ describe("changes in the joint review", () => {
   it("assigns, splits and un-assigns, logging before and after", async () => {
     const { owner, partner, budgetYearId, ids } = await reviewCouple();
 
-    await assignExpense(owner, { expenseId: ids.dining, cover: { kind: "single", slot: "A" } });
-    await assignExpense(partner, {
+    await assignExpense(world.as(owner), {
+      expenseId: ids.dining,
+      cover: { kind: "single", slot: "A" },
+    });
+    await assignExpense(world.as(partner), {
       expenseId: ids.carMaintenance,
       cover: { kind: "split", percentA: 60 },
     });
-    await assignExpense(partner, { expenseId: ids.rent, cover: { kind: "none" } });
+    await assignExpense(world.as(partner), { expenseId: ids.rent, cover: { kind: "none" } });
 
     const page = await openPage(owner);
     // Dining out to Daniel: 2,280.00 + 120.00 = 2,400.00 covered, roll-over 600.00 × 12
@@ -133,9 +156,7 @@ describe("changes in the joint review", () => {
     // Car maintenance 60/40 of 700.00: Daniel 420.00, Maria 280.00
     expect(page.totals.special.B.covered).toBe(528050);
 
-    const allocation = await db.allocation.findUniqueOrThrow({
-      where: { expenseId: ids.carMaintenance },
-    });
+    const { allocation } = await expenseRow(ids.carMaintenance);
     expect(allocation).toMatchObject({ mode: "split", ownerUserId: null, splitPercentA: 60 });
     expect(await db.allocation.findUnique({ where: { expenseId: ids.rent } })).toBeNull();
 
@@ -154,13 +175,16 @@ describe("changes in the joint review", () => {
   it("edits amounts, removes with a reason and restores", async () => {
     const { owner, partner, budgetYearId, ids } = await reviewCouple();
 
-    await editExpenseAmount(owner, { expenseId: ids.fuel, amount: "$250.50" });
-    await removeExpense(partner, { expenseId: ids.electricity, reason: "  Solar panels  " });
-    await restoreExpense(owner, { expenseId: ids.magazine });
-    await restoreExpense(owner, { expenseId: ids.swimming });
-    await removeExpense(owner, { expenseId: ids.boat });
+    await editExpenseAmount(world.as(owner), { expenseId: ids.fuel, amount: "$250.50" });
+    await removeExpense(world.as(partner), {
+      expenseId: ids.electricity,
+      reason: "  Solar panels  ",
+    });
+    await restoreExpense(world.as(owner), { expenseId: ids.magazine });
+    await restoreExpense(world.as(owner), { expenseId: ids.swimming });
+    await removeExpense(world.as(owner), { expenseId: ids.boat });
 
-    const byId = async (id: string) => db.expense.findUniqueOrThrow({ where: { id } });
+    const byId = expenseRow;
     expect((await byId(ids.fuel)).amount).toBe(25050);
     expect(await byId(ids.electricity)).toMatchObject({
       state: "removed",
@@ -200,42 +224,48 @@ describe("changes in the joint review", () => {
   it("refuses bad amounts and changes to inactive expenses", async () => {
     const { owner, ids } = await reviewCouple();
     await expectError(
-      editExpenseAmount(owner, { expenseId: ids.fuel, amount: "0" }),
+      editExpenseAmount(world.as(owner), { expenseId: ids.fuel, amount: "0" }),
       "invalid_input",
       { amount: "not_above_zero" },
     );
     await expectError(
-      editExpenseAmount(owner, { expenseId: ids.fuel, amount: "lots" }),
+      editExpenseAmount(world.as(owner), { expenseId: ids.fuel, amount: "lots" }),
       "invalid_input",
       { amount: "not_a_number" },
     );
     await expectError(
-      assignExpense(owner, { expenseId: ids.magazine, cover: { kind: "single", slot: "A" } }),
+      assignExpense(world.as(owner), {
+        expenseId: ids.magazine,
+        cover: { kind: "single", slot: "A" },
+      }),
       "expense_not_active",
     );
     await expectError(
-      editExpenseAmount(owner, { expenseId: ids.boat, amount: "10" }),
+      editExpenseAmount(world.as(owner), { expenseId: ids.boat, amount: "10" }),
       "expense_not_active",
     );
     await expectError(
-      assignExpense(owner, { expenseId: ids.fuel, cover: { kind: "split", percentA: 100 } }),
+      assignExpense(world.as(owner), {
+        expenseId: ids.fuel,
+        cover: { kind: "split", percentA: 100 },
+      }),
       "invalid_input",
     );
   });
 
   it("adds an expense together, with the same uniqueness as imported ones", async () => {
     const { owner, partner, budgetYearId } = await reviewCouple();
-    await addReviewExpense(partner, {
+    await addReviewExpense(world.as(partner), {
       category: " Family ",
       subcategory: "Wedding  gift",
       bucket: "special",
       amount: "1,234.56",
       cover: { kind: "split", percentA: 25 },
     });
-    const added = await db.expense.findFirstOrThrow({
-      where: { budgetYearId, subcategory: "Wedding gift" },
-      include: { allocation: true },
-    });
+    const addedId = (await readExpenses(couples.get(budgetYearId)!)).find(
+      (e) => e.subcategory === "Wedding gift",
+    )!.id;
+    const added = await expenseRow(addedId);
     expect(added).toMatchObject({
       category: "Family",
       bucket: "special",
@@ -253,7 +283,7 @@ describe("changes in the joint review", () => {
     expect(page.totals.special.B.covered).toBe(500050 + 92592);
 
     await expectError(
-      addReviewExpense(owner, {
+      addReviewExpense(world.as(owner), {
         category: "housing",
         subcategory: "RENT",
         bucket: "regular",
@@ -263,7 +293,7 @@ describe("changes in the joint review", () => {
       "expense_exists",
     );
     await expectError(
-      addReviewExpense(owner, {
+      addReviewExpense(world.as(owner), {
         category: "",
         subcategory: "x".repeat(81),
         bucket: "regular",
@@ -286,14 +316,18 @@ describe("changes in the joint review", () => {
 
   it("switches the roll-over and adjusts either partner's commitment", async () => {
     const { owner, partner, budgetYearId } = await reviewCouple();
-    await setRollover(partner, { enabled: false });
+    await setRollover(world.as(partner), { enabled: false });
     let page = await openPage(owner);
     expect(page.rolloverEnabled).toBe(false);
     // Hand-worked: 9,000.00 − 14,501.01 = −5,501.01
     expect(page.totals.special.family.balance).toBe(-550101);
 
     // Daniel raises Maria's regular commitment to 1,000.00 together with her.
-    await adjustCommitment(owner, { slot: "B", regularMonthly: "1,000", specialAnnual: "4000" });
+    await adjustCommitment(world.as(owner), {
+      slot: "B",
+      regularMonthly: "1,000",
+      specialAnnual: "4000",
+    });
     page = await openPage(partner);
     expect(page.partners.B.commitment).toEqual({ regularMonthly: 100000, specialAnnual: 400000 });
     // 1,000.00 − 869.99 = 130.01 left (roll-over is off, so special doesn't change)
@@ -301,7 +335,7 @@ describe("changes in the joint review", () => {
     expect(page.totals.rollover.B).toEqual({ unusedMonthly: 13001, annual: 156012, applied: 0 });
 
     await expectError(
-      adjustCommitment(owner, { slot: "A", regularMonthly: "", specialAnnual: "1" }),
+      adjustCommitment(world.as(owner), { slot: "A", regularMonthly: "", specialAnnual: "1" }),
       "invalid_input",
       { regularMonthly: "required" },
     );
@@ -330,20 +364,30 @@ describe("approvals", () => {
     const changes: [string, () => Promise<unknown>][] = [
       [
         "assign",
-        () => assignExpense(owner, { expenseId: ids.dining, cover: { kind: "single", slot: "B" } }),
+        () =>
+          assignExpense(world.as(owner), {
+            expenseId: ids.dining,
+            cover: { kind: "single", slot: "B" },
+          }),
       ],
       [
         "split",
         () =>
-          assignExpense(owner, { expenseId: ids.dining, cover: { kind: "split", percentA: 50 } }),
+          assignExpense(world.as(owner), {
+            expenseId: ids.dining,
+            cover: { kind: "split", percentA: 50 },
+          }),
       ],
-      ["amount", () => editExpenseAmount(owner, { expenseId: ids.dining, amount: "130" })],
-      ["remove", () => removeExpense(owner, { expenseId: ids.dining })],
-      ["restore", () => restoreExpense(owner, { expenseId: ids.dining })],
+      [
+        "amount",
+        () => editExpenseAmount(world.as(owner), { expenseId: ids.dining, amount: "130" }),
+      ],
+      ["remove", () => removeExpense(world.as(owner), { expenseId: ids.dining })],
+      ["restore", () => restoreExpense(world.as(owner), { expenseId: ids.dining })],
       [
         "add",
         () =>
-          addReviewExpense(owner, {
+          addReviewExpense(world.as(owner), {
             category: "Pets",
             subcategory: "Vet",
             bucket: "special",
@@ -351,15 +395,20 @@ describe("approvals", () => {
             cover: { kind: "none" },
           }),
       ],
-      ["rollover", () => setRollover(owner, { enabled: false })],
+      ["rollover", () => setRollover(world.as(owner), { enabled: false })],
       [
         "commitment",
-        () => adjustCommitment(owner, { slot: "A", regularMonthly: "3100", specialAnnual: "5000" }),
+        () =>
+          adjustCommitment(world.as(owner), {
+            slot: "A",
+            regularMonthly: "3100",
+            specialAnnual: "5000",
+          }),
       ],
     ];
     for (const [name, run] of changes) {
-      await approveBudget(owner);
-      await approveBudget(partner).catch(() => undefined);
+      await approveBudget(world.as(owner));
+      await approveBudget(world.as(partner)).catch(() => undefined);
       // Partner approval may have finished the year; keep it in review for this test.
       await db.budgetYear.update({ where: { id: budgetYearId }, data: { status: "review" } });
       expect(await approvals(), name).toBe(2);
@@ -376,58 +425,69 @@ describe("approvals", () => {
       },
     });
     const logged = (await events(budgetYearId)).length;
-    await assignExpense(owner, { expenseId: ids.fuel, cover: { kind: "single", slot: "B" } });
-    await editExpenseAmount(owner, { expenseId: ids.fuel, amount: "200.00" });
-    await setRollover(owner, { enabled: false });
-    await removeExpense(owner, { expenseId: ids.magazine });
-    await restoreExpense(owner, { expenseId: ids.fuel });
+    await assignExpense(world.as(owner), {
+      expenseId: ids.fuel,
+      cover: { kind: "single", slot: "B" },
+    });
+    await editExpenseAmount(world.as(owner), { expenseId: ids.fuel, amount: "200.00" });
+    await setRollover(world.as(owner), { enabled: false });
+    await removeExpense(world.as(owner), { expenseId: ids.magazine });
+    await restoreExpense(world.as(owner), { expenseId: ids.fuel });
     expect(await approvals()).toBe(1);
     expect(await events(budgetYearId)).toHaveLength(logged);
   });
 
   it("moves the year to approved when both approve, and then refuses changes", async () => {
     const { owner, partner, ids } = await reviewCouple();
-    expect(await approveBudget(owner)).toEqual({ approved: false });
+    expect(await approveBudget(world.as(owner))).toEqual({ approved: false });
     expect((await openPage(partner)).partners.A.approved).toBe(true);
-    await withdrawApproval(owner);
+    await withdrawApproval(world.as(owner));
     expect((await openPage(partner)).partners.A.approved).toBe(false);
 
-    await approveBudget(partner);
-    expect(await approveBudget(owner)).toEqual({ approved: true });
+    await approveBudget(world.as(partner));
+    expect(await approveBudget(world.as(owner))).toEqual({ approved: true });
     const page = await openPage(owner);
     expect(page.status).toBe("approved");
     expect(page.editable).toBe(false);
-    expect((await getDashboard(partner)).status).toBe("approved");
+    expect((await getDashboard(world.as(partner))).status).toBe("approved");
 
     await expectError(
-      assignExpense(owner, { expenseId: ids.dining, cover: { kind: "single", slot: "A" } }),
+      assignExpense(world.as(owner), {
+        expenseId: ids.dining,
+        cover: { kind: "single", slot: "A" },
+      }),
       "review_closed",
     );
-    await expectError(setRollover(owner, { enabled: false }), "review_closed");
-    await expectError(approveBudget(owner), "review_closed");
-    await expectError(withdrawApproval(owner), "review_closed");
+    await expectError(setRollover(world.as(owner), { enabled: false }), "review_closed");
+    await expectError(approveBudget(world.as(owner)), "review_closed");
+    await expectError(withdrawApproval(world.as(owner)), "review_closed");
   });
 
   it("refuses every action outside the review", async () => {
     const { owner, budgetYearId, ids } = await reviewCouple();
     await db.budgetYear.update({ where: { id: budgetYearId }, data: { status: "planning" } });
     const actions = [
-      () => assignExpense(owner, { expenseId: ids.dining, cover: { kind: "single", slot: "A" } }),
-      () => editExpenseAmount(owner, { expenseId: ids.dining, amount: "1" }),
-      () => removeExpense(owner, { expenseId: ids.dining }),
-      () => restoreExpense(owner, { expenseId: ids.magazine }),
       () =>
-        addReviewExpense(owner, {
+        assignExpense(world.as(owner), {
+          expenseId: ids.dining,
+          cover: { kind: "single", slot: "A" },
+        }),
+      () => editExpenseAmount(world.as(owner), { expenseId: ids.dining, amount: "1" }),
+      () => removeExpense(world.as(owner), { expenseId: ids.dining }),
+      () => restoreExpense(world.as(owner), { expenseId: ids.magazine }),
+      () =>
+        addReviewExpense(world.as(owner), {
           category: "A",
           subcategory: "B",
           bucket: "regular",
           amount: "1",
           cover: { kind: "none" },
         }),
-      () => setRollover(owner, { enabled: false }),
-      () => adjustCommitment(owner, { slot: "A", regularMonthly: "1", specialAnnual: "1" }),
-      () => approveBudget(owner),
-      () => withdrawApproval(owner),
+      () => setRollover(world.as(owner), { enabled: false }),
+      () =>
+        adjustCommitment(world.as(owner), { slot: "A", regularMonthly: "1", specialAnnual: "1" }),
+      () => approveBudget(world.as(owner)),
+      () => withdrawApproval(world.as(owner)),
     ];
     for (const action of actions) await expectError(action(), "review_closed");
     expect(await events(budgetYearId)).toHaveLength(0);
@@ -438,14 +498,17 @@ describe("tenant isolation", () => {
   it("refuses people outside any family", async () => {
     const { ids } = await reviewCouple();
     const outsider = await world.newUser("outsider");
-    await expectError(getReviewPage(outsider), "not_member");
+    await expectError(getReviewPage(world.as(outsider)), "not_member");
     await expectError(
-      assignExpense(outsider, { expenseId: ids.dining, cover: { kind: "single", slot: "A" } }),
+      assignExpense(world.as(outsider), {
+        expenseId: ids.dining,
+        cover: { kind: "single", slot: "A" },
+      }),
       "not_member",
     );
-    await expectError(removeExpense(outsider, { expenseId: ids.dining }), "not_member");
-    await expectError(setRollover(outsider, { enabled: false }), "not_member");
-    await expectError(approveBudget(outsider), "not_member");
+    await expectError(removeExpense(world.as(outsider), { expenseId: ids.dining }), "not_member");
+    await expectError(setRollover(world.as(outsider), { enabled: false }), "not_member");
+    await expectError(approveBudget(world.as(outsider)), "not_member");
   });
 
   it("never touches another family's expenses, even when their ids are sent", async () => {
@@ -454,20 +517,26 @@ describe("tenant isolation", () => {
     const target = victim.ids.dining;
 
     await expectError(
-      assignExpense(attacker.owner, { expenseId: target, cover: { kind: "single", slot: "A" } }),
+      assignExpense(world.as(attacker.owner), {
+        expenseId: target,
+        cover: { kind: "single", slot: "A" },
+      }),
       "expense_not_found",
     );
     await expectError(
-      editExpenseAmount(attacker.owner, { expenseId: target, amount: "1" }),
+      editExpenseAmount(world.as(attacker.owner), { expenseId: target, amount: "1" }),
       "expense_not_found",
     );
-    await expectError(removeExpense(attacker.owner, { expenseId: target }), "expense_not_found");
     await expectError(
-      restoreExpense(attacker.partner, { expenseId: victim.ids.magazine }),
+      removeExpense(world.as(attacker.owner), { expenseId: target }),
+      "expense_not_found",
+    );
+    await expectError(
+      restoreExpense(world.as(attacker.partner), { expenseId: victim.ids.magazine }),
       "expense_not_found",
     );
 
-    expect(await db.expense.findUniqueOrThrow({ where: { id: target } })).toMatchObject({
+    expect(await expenseRow(target)).toMatchObject({
       amount: 12000,
       state: "active",
     });
@@ -475,7 +544,11 @@ describe("tenant isolation", () => {
     expect(await events(victim.budgetYearId)).toHaveLength(0);
 
     // Adjusting a commitment by slot only ever reaches the attacker's own family.
-    await adjustCommitment(attacker.owner, { slot: "B", regularMonthly: "1", specialAnnual: "1" });
+    await adjustCommitment(world.as(attacker.owner), {
+      slot: "B",
+      regularMonthly: "1",
+      specialAnnual: "1",
+    });
     expect((await openPage(victim.owner)).partners.B.commitment.regularMonthly).toBe(80000);
   });
 });

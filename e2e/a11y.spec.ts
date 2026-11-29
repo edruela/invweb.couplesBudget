@@ -1,7 +1,7 @@
 import AxeBuilder from "@axe-core/playwright";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import { putCoupleIntoReview } from "./db";
-import { createCouple, signInAs, uniqueEmail } from "./helpers";
+import { completeSignIn, createCouple, createPasskey, uniqueEmail } from "./helpers";
 
 /**
  * Accessibility: axe (WCAG 2 A and AA) on every screen, and a keyboard-only run through the board
@@ -91,11 +91,15 @@ test("every screen passes axe", async ({ browser, page }) => {
   test.setTimeout(180_000);
 
   // Signed out.
+  await page.goto("/passkeys/unsupported");
+  await expectAccessible(page, "passkeys unsupported");
   await page.goto("/signin");
   await expectAccessible(page, "sign-in");
 
-  // Signed in, no family yet.
-  await signInAs(page, uniqueEmail("a11y"));
+  // Signed in, creating a passkey, no family yet.
+  await completeSignIn(page, uniqueEmail("a11y"), { passkey: false });
+  await expectAccessible(page, "passkey setup");
+  await createPasskey(page);
   await expect(page).toHaveURL(/\/onboarding$/);
   await expectAccessible(page, "onboarding");
 
@@ -104,6 +108,13 @@ test("every screen passes axe", async ({ browser, page }) => {
   await expectAccessible(daniel, "dashboard (setup)");
   await daniel.goto("/settings");
   await expectAccessible(daniel, "settings");
+  // Locked session: the unlock screen.
+  const unlockCookie = (await daniel.context().cookies()).find((c) => c.name === "cb_unlock")!;
+  await daniel.context().clearCookies({ name: "cb_unlock" });
+  await daniel.goto("/dashboard");
+  await expect(daniel).toHaveURL(/\/unlock/);
+  await expectAccessible(daniel, "unlock");
+  await daniel.context().addCookies([unlockCookie]);
   await daniel.goto("/import");
   await expectAccessible(daniel, "import (no file yet)");
   await daniel.locator('input[type="file"]').setInputFiles(FIXTURE);
