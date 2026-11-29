@@ -22,10 +22,10 @@ the Neon console, and upgrade to Launch if you get close.
 
 ## Layout
 
-| Folder            | Applied by                                                    | What it manages                                                                                                                           |
-| ----------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| `infra/bootstrap` | a project owner, **once per environment**, from a workstation | APIs, Artifact Registry, the GitHub Actions and runtime service accounts and their roles, Workload Identity Federation, budget alert      |
-| `infra/app`       | **GitHub Actions** on every deploy                            | Neon project, KMS key ring and key, the runtime account's permissions, Secret Manager secrets, Cloud Run service, optional domain mapping |
+| Folder            | Applied by                                                    | What it manages                                                                                                                                                    |
+| ----------------- | ------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `infra/bootstrap` | a project owner, **once per environment**, from a workstation | APIs, Artifact Registry, the GitHub Actions and runtime service accounts and their roles, Workload Identity Federation, budget alert                               |
+| `infra/app`       | **GitHub Actions** on every deploy                            | KMS key ring and key, the runtime account's permissions, Secret Manager secrets (including the Neon connection string), Cloud Run service, optional domain mapping |
 
 Every setting for `infra/app` comes from the GitHub environment's variables and secrets (below).
 Terraform state lives in a private, versioned GCS bucket per environment. It contains secrets (the
@@ -61,8 +61,14 @@ You need `gcloud` and `terraform` (≥ 1.6), and to be Owner of the GCP project.
    The outputs are the GitHub variables for step 6. The budget alert (optional) needs the
    _Billing Account Costs Manager_ role on the billing account.
 
-4. **Neon**: create an account and an API key (Account settings → API keys). If the key can see
-   more than one organization, note the organization id (`org-…`).
+4. **Neon**: create one project per environment in the Neon console (for example
+   `couples-budget-dev` and `couples-budget-prod`), so dev and prod never share a database:
+   - Region: **AWS US East (N. Virginia)**, next to `us-east4`. Postgres 17.
+   - Compute: keep the maximum at **0.25 CU** so the Free plan's CU-hours last the month.
+   - Copy the project's **connection string** (Connect → the `postgresql://…` URL). Pooled or
+     direct both work: Terraform derives the pooled address for the app and the direct one for
+     migrations. Terraform doesn't create or manage the Neon project, so it isn't protected from
+     deletion by Terraform: don't delete it in the console.
 
 5. **Email**: pick any SMTP provider with a free tier (or Amazon SES SMTP) and build an SMTP URL,
    for example `smtps://USER:PASSWORD@smtp.example.com:465`. Cloud Run blocks only port 25.
@@ -83,20 +89,17 @@ You need `gcloud` and `terraform` (≥ 1.6), and to be Owner of the GCP project.
    | `GCP_SERVICE_ACCOUNT`            | bootstrap output                                        | yes      |
    | `TF_STATE_BUCKET`                | bootstrap output                                        | yes      |
    | `EMAIL_FROM`                     | e.g. `Couples Budget <no-reply@your-domain>`            | yes      |
-   | `NEON_REGION`                    | default `aws-us-east-1` (next to `us-east4`)            | no       |
-   | `NEON_ORG_ID`                    | `org-…` if your API key sees several organizations      | no       |
-   | `NEON_MAX_CU`                    | default `0.25` (stays inside the Free plan)             | no       |
    | `CLOUD_RUN_MAX_INSTANCES`        | default `2`                                             | no       |
    | `CUSTOM_DOMAIN`                  | e.g. `budget.example.com`; empty uses the `run.app` URL | no       |
 
    **Secrets**
 
-   | Name           | Value                |
-   | -------------- | -------------------- |
-   | `NEON_API_KEY` | from step 4          |
-   | `EMAIL_SERVER` | SMTP URL from step 5 |
+   | Name           | Value                                                           |
+   | -------------- | --------------------------------------------------------------- |
+   | `DATABASE_URL` | Neon connection string from step 4 (that environment's project) |
+   | `EMAIL_SERVER` | SMTP URL from step 5                                            |
 
-The first deploy (push to `main` for dev, publish a release for prod) creates the Neon project,
+The first deploy (push to `main` for dev, publish a release for prod) creates the
 KMS key, secrets and the Cloud Run service, applies the migrations and rolls out the image.
 
 ## What a deploy does
@@ -130,14 +133,17 @@ new passkeys.
 
 ## Security notes
 
-- **No long-lived credentials**: GitHub uses OIDC; the app runs as `couples-budget-run`, which can
-  only encrypt/decrypt with its KMS key and read its three secrets.
+- **No long-lived cloud credentials**: GitHub uses OIDC; the app runs as `couples-budget-run`, which can
+  only encrypt/decrypt with its KMS key and read its three secrets. The two GitHub secrets
+  (`DATABASE_URL`, `EMAIL_SERVER`) are the only stored credentials.
 - **The KMS key is irreplaceable**: without it no row or backup can be decrypted. Terraform has
-  `prevent_destroy` on it and on the Neon project, and destroyed key versions stay recoverable
-  for 30 days. Never remove those guards.
+  `prevent_destroy` on it, and destroyed key versions stay recoverable for 30 days. Never remove
+  that guard. The Neon project is outside Terraform: protect it in the Neon console.
 - The CI account can manage the app's resources but has no project IAM or service account admin
   role, so it can't grant itself more access. It can act as the runtime account only.
-- Neon is reached over the internet with TLS (`sslmode=require`) and a generated password. Family
+- Neon is reached over the internet with TLS (`sslmode=require`) and the role's generated
+  password. To rotate it, reset the password in the Neon console, update the environment's
+  `DATABASE_URL` secret and deploy again. Family
   data is encrypted before it reaches the database (`docs/encryption.md`), so the database alone
   reveals nothing readable.
 - The app sends HSTS, `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy

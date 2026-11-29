@@ -16,30 +16,7 @@ variable "project_id" {
 
 variable "region" {
   type    = string
-  default = "us-east4" # Northern Virginia, next to Neon's aws-us-east-1
-}
-
-variable "neon_region" {
-  type    = string
-  default = "aws-us-east-1"
-}
-
-variable "neon_org_id" {
-  description = "Neon organization id (org-...). Required when the API key can see more than one organization."
-  type        = string
-  default     = ""
-}
-
-variable "neon_max_cu" {
-  description = "Neon autoscaling maximum. 0.25 CU keeps the Free plan's 100 CU-hours enough for ~13 awake hours a day."
-  type        = number
-  default     = 0.25
-}
-
-variable "neon_history_retention_seconds" {
-  description = "Point-in-time restore window. The Neon Free plan allows at most 6 hours."
-  type        = number
-  default     = 21600
+  default = "us-east4" # Northern Virginia, next to Neon's AWS US East (N. Virginia)
 }
 
 variable "service_name" {

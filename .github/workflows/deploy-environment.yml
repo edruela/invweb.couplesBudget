@@ -31,9 +31,6 @@ jobs:
       TF_VAR_environment: ${{ inputs.environment }}
       TF_VAR_project_id: ${{ vars.GCP_PROJECT_ID }}
       TF_VAR_region: ${{ vars.GCP_REGION || 'us-east4' }}
-      TF_VAR_neon_region: ${{ vars.NEON_REGION || 'aws-us-east-1' }}
-      TF_VAR_neon_org_id: ${{ vars.NEON_ORG_ID }}
-      TF_VAR_neon_max_cu: ${{ vars.NEON_MAX_CU || '0.25' }}
       TF_VAR_max_instances: ${{ vars.CLOUD_RUN_MAX_INSTANCES || '2' }}
       TF_VAR_custom_domain: ${{ vars.CUSTOM_DOMAIN }}
       TF_VAR_email_from: ${{ vars.EMAIL_FROM }}
@@ -43,11 +40,11 @@ jobs:
 
       - name: Check environment settings
         env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          TF_VAR_database_url: ${{ secrets.DATABASE_URL }}
           TF_VAR_email_server: ${{ secrets.EMAIL_SERVER }}
         run: |
           missing=()
-          for name in GCP_PROJECT_ID TF_VAR_email_from TF_VAR_email_server NEON_API_KEY; do
+          for name in GCP_PROJECT_ID TF_VAR_email_from TF_VAR_email_server TF_VAR_database_url; do
             [ -n "${!name}" ] || missing+=("$name")
           done
           [ -n "${{ vars.GCP_WORKLOAD_IDENTITY_PROVIDER }}" ] || missing+=(GCP_WORKLOAD_IDENTITY_PROVIDER)
@@ -72,7 +69,7 @@ jobs:
       - name: Terraform apply (infrastructure)
         working-directory: infra/app
         env:
-          NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+          TF_VAR_database_url: ${{ secrets.DATABASE_URL }}
           TF_VAR_email_server: ${{ secrets.EMAIL_SERVER }}
         run: |
           terraform init -input=false \
