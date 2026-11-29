@@ -1,0 +1,12 @@
+node_modules
+.next
+src/generated
+design-reference
+docs
+fixtures
+playwright-report
+test-results
+package-lock.json
+CLAUDE.md
+KICKOFF.md
+.claude

@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Import expenses</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="min-height: 2200px; background: #F6F7F9; font-family: Inter, system-ui, sans-serif; color: #18202C">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+<div style="max-width: 1280px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #18202C; font-weight: 700; font-size: 17px">
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="11" cy="14" r="8" stroke="#1D4ED8" stroke-width="2.2"></circle><circle cx="17" cy="14" r="8" stroke="#15803D" stroke-width="2.2"></circle></svg>
+Couples Budget</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a href="Main.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Dashboard</a>
+<a href="Settings.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Family settings</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; color: #4A5361">
+<span>Rivera family · 2027</span>
+<span style="display: flex; align-items: center; gap: 8px; color: #18202C; font-weight: 600"><span style="width: 32px; height: 32px; border-radius: 50%; background: #1D4ED8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">D</span>Daniel</span>
+</div>
+</div>
+</header>
+<main style="max-width: 1120px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 24px">
+<div style="display: flex; flex-direction: column; gap: 6px">
+<span style="font-size: 13px; font-weight: 600; color: #4A5361; text-transform: uppercase; letter-spacing: 0.06em">Setup · before Step 2</span>
+<h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">Import expenses for 2027</h1>
+<p style="margin: 0; font-size: 16px; color: #4A5361; max-width: 720px">Upload the file from your finance system. Each category and subcategory becomes a card in both partners' backlog.</p>
+</div>
+<sc-if value="{{ isEmpty }}" hint-placeholder-val="{{ true }}">
+<section aria-label="Upload" style="background: #FFFFFF; border: 2px dashed #A9B3C1; border-radius: 16px; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 14px; text-align: center">
+<span style="width: 56px; height: 56px; border-radius: 14px; background: #E8EEFC; color: #1D4ED8; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 16V4m0 0l-4 4m4-4l4 4" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"></path><path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path></svg></span>
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">Upload your expenses file</h2>
+<p style="margin: 0; font-size: 15px; color: #4A5361">CSV with a header row. Reconciliation is already done in your finance system.</p>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center">
+<label for="file" style="height: 48px; padding: 0 22px; border-radius: 10px; background: #1D4ED8; color: #FFFFFF; font-size: 15px; font-weight: 600; display: flex; align-items: center; cursor: pointer">Choose CSV file</label>
+<input id="file" type="file" accept=".csv,text/csv" onChange="{{ onFile }}" style="position: absolute; width: 1px; height: 1px; opacity: 0">
+<button type="button" onClick="{{ useSample }}" style="height: 48px; padding: 0 20px; border: 1px solid #CBD2DB; border-radius: 10px; background: #FFFFFF; color: #18202C; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Try a sample file</button>
+</div>
+<sc-if value="{{ hasFileError }}" hint-placeholder-val="{{ false }}"><p role="alert" style="margin: 0; font-size: 14px; color: #B91C1C; font-weight: 600">{{ fileError }}</p></sc-if>
+</section>
+<section aria-labelledby="fmt-h" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 14px">
+<h2 id="fmt-h" style="margin: 0; font-size: 18px; font-weight: 700">File format</h2>
+<div style="display: flex; flex-direction: column; font-size: 14px">
+<sc-for list="{{ format }}" as="f" hint-placeholder-count="5">
+<div style="display: grid; grid-template-columns: minmax(130px, 1fr) minmax(80px, 0.6fr) minmax(200px, 2.4fr); gap: 12px; padding: 10px 0; border-top: 1px solid #EDF0F3">
+<code style="font-family: ui-monospace, Menlo, monospace; font-size: 13px; font-weight: 600">{{ f.col }}</code>
+<span style="color: {{ f.reqColor }}; font-weight: 600">{{ f.req }}</span>
+<span style="color: #4A5361">{{ f.desc }}</span>
+</div>
+</sc-for>
+</div>
+<p style="margin: 0; font-size: 13px; color: #4A5361">Example row: <code style="font-family: ui-monospace, Menlo, monospace">Housing,Mortgage,regular,2150,2150</code></p>
+</section>
+</sc-if>
+<sc-if value="{{ isPreview }}" hint-placeholder-val="{{ false }}">
+<div style="display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<span style="display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E6EB; font-size: 14px; font-weight: 600"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M4 1.5h5l3 3v10H4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"></path></svg>{{ fileName }}</span>
+<button type="button" onClick="{{ reset }}" style="height: 40px; padding: 0 14px; border: 1px solid #CBD2DB; border-radius: 8px; background: #FFFFFF; color: #18202C; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer">Choose another file</button>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px">
+<sc-for list="{{ tiles }}" as="t" hint-placeholder-count="4">
+<div style="background: #FFFFFF; border: 1px solid {{ t.border }}; border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 13px; color: #4A5361; font-weight: 600">{{ t.label }}</span>
+<span style="font-size: 24px; font-weight: 700; color: {{ t.color }}">{{ t.value }}</span>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{ hasErrors }}" hint-placeholder-val="{{ false }}">
+<section aria-labelledby="err-h" style="background: #FBEBEB; border: 1px solid #F1C6C6; border-radius: 16px; padding: 18px 20px; display: flex; flex-direction: column; gap: 8px">
+<h2 id="err-h" style="margin: 0; font-size: 16px; font-weight: 700; color: #991B1B">{{ errorTitle }}</h2>
+<sc-for list="{{ errors }}" as="e" hint-placeholder-count="1">
+<p style="margin: 0; font-size: 14px; color: #7F1D1D"><span style="font-weight: 700">Line {{ e.line }} · {{ e.label }}</span> · {{ e.error }}</p>
+</sc-for>
+<p style="margin: 0; font-size: 13px; color: #7F1D1D">Fix these in your finance system and upload again, or import the rest now.</p>
+</section>
+</sc-if>
+<section aria-label="Preview by category" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; overflow: hidden">
+<div style="display: grid; grid-template-columns: minmax(160px, 2fr) minmax(110px, 1fr) minmax(100px, 1fr) minmax(100px, 1fr) minmax(90px, 0.8fr); gap: 12px; padding: 12px 20px; background: #F6F7F9; font-size: 12px; font-weight: 600; color: #4A5361; text-transform: uppercase; letter-spacing: 0.05em">
+<span>Category › Subcategory</span><span>Bucket</span><span style="text-align: right">Amount</span><span style="text-align: right">Previous</span><span style="text-align: right">Trend</span>
+</div>
+<sc-for list="{{ groups }}" as="g" hint-placeholder-count="4">
+<div style="display: flex; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid #E3E6EB; background: #FBFBFC; flex-wrap: wrap">
+<span style="font-size: 15px; font-weight: 700">{{ g.cat }} <span style="font-weight: 500; color: #4A5361; font-size: 13px">({{ g.count }})</span></span>
+<span style="font-size: 13px; color: #4A5361">{{ g.subtotal }}</span>
+</div>
+<sc-for list="{{ g.rows }}" as="r" hint-placeholder-count="3">
+<div style="display: grid; grid-template-columns: minmax(160px, 2fr) minmax(110px, 1fr) minmax(100px, 1fr) minmax(100px, 1fr) minmax(90px, 0.8fr); gap: 12px; padding: 10px 20px 10px 36px; border-top: 1px solid #EDF0F3; font-size: 14px; align-items: center">
+<span>{{ r.sub }}</span>
+<span><span style="font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; background: {{ r.bucketBg }}; color: {{ r.bucketFg }}">{{ r.bucketLabel }}</span></span>
+<span style="text-align: right; font-weight: 600">{{ r.amountLabel }}</span>
+<span style="text-align: right; color: #4A5361">{{ r.prevLabel }}</span>
+<span style="text-align: right; color: {{ r.trendColor }}">{{ r.trend }}</span>
+</div>
+</sc-for>
+</sc-for>
+</section>
+<section style="background: #18202C; color: #FFFFFF; border-radius: 16px; padding: 22px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px">
+<p style="margin: 0; font-size: 15px; color: #E3E7ED; flex: 1 1 360px">Both partners will see these cards in their backlog. Imported amounts are in US dollars, the family currency.</p>
+<button type="button" onClick="{{ confirm }}" disabled="{{ nothingValid }}" style="height: 48px; padding: 0 22px; border: none; border-radius: 10px; background: #FFFFFF; color: #18202C; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer">{{ confirmLabel }}</button>
+</section>
+</sc-if>
+<sc-if value="{{ isDone }}" hint-placeholder-val="{{ false }}">
+<section role="status" style="background: #FFFFFF; border: 1px solid #BFE3CB; border-radius: 16px; padding: 32px 24px; display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center">
+<span style="width: 56px; height: 56px; border-radius: 50%; background: #E7F4EC; color: #15803D; display: flex; align-items: center; justify-content: center"><svg width="26" height="26" viewBox="0 0 14 14" fill="none" aria-hidden="true"><path d="M3 7.5l2.5 2.5L11 4.5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"></path></svg></span>
+<h2 style="margin: 0; font-size: 20px; font-weight: 700">{{ doneTitle }}</h2>
+<p style="margin: 0; font-size: 15px; color: #4A5361">{{ doneText }}</p>
+<div style="display: flex; gap: 10px; flex-wrap: wrap; justify-content: center">
+<a href="Board.dc.html" style="height: 46px; padding: 0 20px; border-radius: 10px; background: #1D4ED8; color: #FFFFFF; font-size: 15px; font-weight: 600; text-decoration: none; display: flex; align-items: center">Open the planning board</a>
+<button type="button" onClick="{{ reset }}" style="height: 46px; padding: 0 18px; border: 1px solid #CBD2DB; border-radius: 10px; background: #FFFFFF; color: #18202C; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Upload a corrected file</button>
+</div>
+</section>
+</sc-if>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":2200}}'>
+const SAMPLE = [
+'category,subcategory,bucket,amount,previous_amount',
+'Housing,Mortgage,regular,2150,2150',
+'Housing,Property tax,special,4600,4450',
+'Housing,Home repairs,special,3200,2800',
+'Utilities,Electricity,regular,145,132',
+'Utilities,Water & sewer,regular,62,58',
+'Utilities,Internet,regular,80,75',
+'Utilities,Mobile phones,regular,110,110',
+'Utilities,Gas heating,regular,88,96',
+'Food,Groceries,regular,920,860',
+'Food,Dining out,regular,310,340',
+'Transport,Car loan,regular,410,410',
+'Transport,Fuel,regular,240,265',
+'Transport,Car maintenance,special,1400,1250',
+'Insurance,Car insurance,regular,168,155',
+'Insurance,Home insurance,regular,125,118',
+'Insurance,Health insurance,regular,640,600',
+'Health,Gym membership,regular,90,90',
+'Health,Medical & dental,special,1500,1700',
+'Kids,School tuition,regular,850,820',
+'Kids,After-school care,regular,380,360',
+'Kids,Back-to-school,special,900,850',
+'Leisure,Streaming subscriptions,regular,48,42',
+'Leisure,Concerts,occasional,600,',
+'Pets,Pet care,regular,95,85',
+'Travel,Summer holiday,special,6500,5900',
+'Family,Holiday gifts,special,1800,1650'
+].join('\n');
+const fmt = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
+function parseCSV(t) {
+const rows = []; let row = []; let f = ''; let q = false;
+for (let i = 0; i < t.length; i++) {
+const ch = t[i];
+if (q) {
+if (ch === '"') { if (t[i + 1] === '"') { f += '"'; i++; } else { q = false; } } else { f += ch; }
+} else if (ch === '"') { q = true; }
+else if (ch === ',') { row.push(f); f = ''; }
+else if (ch === '\n' || ch === '\r') {
+if (ch === '\r' && t[i + 1] === '\n') i++;
+row.push(f); rows.push(row); row = []; f = '';
+} else { f += ch; }
+}
+if (f !== '' || row.length) { row.push(f); rows.push(row); }
+return rows.filter((r) => r.some((c) => c.trim() !== ''));
+}
+function validate(rows) {
+if (!rows.length) return { fileError: 'The file is empty.' };
+const head = rows[0].map((h) => h.replace(/^﻿/, '').trim().toLowerCase());
+const need = ['category', 'subcategory', 'bucket', 'amount'];
+const missing = need.filter((n) => head.indexOf(n) < 0);
+if (missing.length) return { fileError: 'Missing columns: ' + missing.join(', ') + '. Check the header row.' };
+const seen = {};
+const out = rows.slice(1).map((r, i) => {
+const g = (n) => { const k = head.indexOf(n); return k < 0 ? '' : (r[k] || '').trim(); };
+const line = i + 2;
+const cat = g('category'); const sub = g('subcategory');
+const rawBucket = g('bucket'); const bucket = rawBucket.toLowerCase();
+const amtS = g('amount').replace(/[^0-9.\-]/g, '');
+const prevS = g('previous_amount').replace(/[^0-9.\-]/g, '');
+const amount = parseFloat(amtS);
+const prev = prevS === '' ? null : parseFloat(prevS);
+let error = '';
+if (!cat || !sub) error = 'Category and subcategory are required.';
+else if (bucket !== 'regular' && bucket !== 'special') error = 'Bucket must be "regular" or "special" (found "' + rawBucket + '").';
+else if (!(amount > 0)) error = 'Amount must be a number above 0.';
+else if (prev !== null && isNaN(prev)) error = 'previous_amount must be a number.';
+else {
+const key = (cat + '|' + sub).toLowerCase();
+if (seen[key]) error = 'Repeats line ' + seen[key] + '.'; else seen[key] = line;
+}
+return { line, cat, sub, bucket, amount, prev, error };
+});
+return { rows: out };
+}
+class Component extends DCLogic {
+load(name, text) {
+const v = validate(parseCSV(text));
+if (v.fileError) { this.setState({ stage: 'empty', fileError: v.fileError }); return; }
+this.setState({ stage: 'preview', fileName: name, rows: v.rows, fileError: '' });
+}
+renderVals() {
+const s = this.state || {};
+const stage = s.stage || 'empty';
+const rows = s.rows || [];
+const valid = rows.filter((r) => !r.error);
+const bad = rows.filter((r) => r.error);
+const reg = valid.filter((r) => r.bucket === 'regular').reduce((a, r) => a + r.amount, 0);
+const sp = valid.filter((r) => r.bucket === 'special').reduce((a, r) => a + r.amount, 0);
+const cats = [];
+valid.forEach((r) => { let g = cats.find((c) => c.cat === r.cat); if (!g) { g = { cat: r.cat, list: [] }; cats.push(g); } g.list.push(r); });
+const groups = cats.map((g) => {
+const gr = g.list.filter((r) => r.bucket === 'regular').reduce((a, r) => a + r.amount, 0);
+const gs = g.list.filter((r) => r.bucket === 'special').reduce((a, r) => a + r.amount, 0);
+const parts = [];
+if (gr) parts.push(fmt(gr) + '/mo');
+if (gs) parts.push(fmt(gs) + '/yr');
+return {
+cat: g.cat, count: g.list.length, subtotal: parts.join(' · '),
+rows: g.list.map((r) => {
+const per = r.bucket === 'regular' ? '/mo' : '/yr';
+let trend = 'No previous value'; let trendColor = '#4A5361';
+if (r.prev) {
+const d = Math.round((r.amount - r.prev) / r.prev * 100);
+if (d > 0) { trend = '↑ ' + d + '%'; trendColor = '#B45309'; }
+else if (d < 0) { trend = '↓ ' + Math.abs(d) + '%'; trendColor = '#15803D'; }
+else { trend = 'Same'; }
+}
+return {
+sub: r.sub,
+bucketLabel: r.bucket === 'regular' ? 'Regular' : 'Special',
+bucketBg: r.bucket === 'regular' ? '#E8EEFC' : '#F6F3FE',
+bucketFg: r.bucket === 'regular' ? '#1D4ED8' : '#5B21B6',
+amountLabel: fmt(r.amount) + per,
+prevLabel: r.prev ? fmt(r.prev) + per : '',
+trend, trendColor
+};
+})
+};
+});
+return {
+isEmpty: stage === 'empty', isPreview: stage === 'preview', isDone: stage === 'done',
+fileError: s.fileError || '', hasFileError: !!s.fileError,
+fileName: s.fileName || '',
+format: [
+{ col: 'category', req: 'Required', reqColor: '#18202C', desc: 'Category name, e.g. Housing' },
+{ col: 'subcategory', req: 'Required', reqColor: '#18202C', desc: 'Subcategory name, unique within its category, e.g. Mortgage' },
+{ col: 'bucket', req: 'Required', reqColor: '#18202C', desc: 'regular (monthly) or special (annual)' },
+{ col: 'amount', req: 'Required', reqColor: '#18202C', desc: 'Above 0: average per month for regular, total per year for special' },
+{ col: 'previous_amount', req: 'Optional', reqColor: '#4A5361', desc: 'Same unit, for the year before. Shows the trend on each card' }
+],
+tiles: [
+{ label: 'Ready to import', value: String(valid.length), color: '#18202C', border: '#E3E6EB' },
+{ label: 'Regular expenses', value: fmt(reg) + '/mo', color: '#1D4ED8', border: '#E3E6EB' },
+{ label: 'Special projects', value: fmt(sp) + '/yr', color: '#5B21B6', border: '#E3E6EB' },
+{ label: 'Needs fixing', value: String(bad.length), color: bad.length ? '#B91C1C' : '#15803D', border: bad.length ? '#F1C6C6' : '#E3E6EB' }
+],
+hasErrors: bad.length > 0,
+errorTitle: bad.length === 1 ? '1 row will be skipped' : bad.length + ' rows will be skipped',
+errors: bad.map((r) => ({ line: r.line, label: (r.cat || '?') + ' › ' + (r.sub || '?'), error: r.error })),
+groups,
+nothingValid: valid.length === 0,
+confirmLabel: 'Import ' + valid.length + (valid.length === 1 ? ' expense' : ' expenses'),
+doneTitle: valid.length + ' expenses added to the backlog',
+doneText: fmt(reg) + '/mo regular and ' + fmt(sp) + '/yr special projects, ready for Daniel and Maria to plan.',
+onFile: (e) => {
+const file = e.target.files && e.target.files[0];
+if (!file) return;
+const reader = new FileReader();
+reader.onload = () => this.load(file.name, String(reader.result || ''));
+reader.onerror = () => this.setState({ fileError: 'Couldn’t read that file. Try exporting it again as CSV.' });
+reader.readAsText(file);
+e.target.value = '';
+},
+useSample: () => this.load('finance-export-2027.csv', SAMPLE),
+reset: () => this.setState({ stage: 'empty', rows: [], fileName: '', fileError: '' }),
+confirm: () => this.setState({ stage: 'done' })
+};
+}
+}
+</script>
+</body>
+</html>

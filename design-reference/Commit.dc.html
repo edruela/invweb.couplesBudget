@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Step 1 · Commit contributions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+a{color:#1D4ED8}a:hover{color:#1E3A8A}
+</style>
+</helmet>
+<div style="min-height: 960px; background: #F6F7F9; font-family: Inter, system-ui, sans-serif; color: #18202C">
+<header style="background: #FFFFFF; border-bottom: 1px solid #E3E6EB">
+<div style="max-width: 1280px; margin: 0 auto; padding: 12px 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px">
+<a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #18202C; font-weight: 700; font-size: 17px">
+<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><circle cx="11" cy="14" r="8" stroke="#1D4ED8" stroke-width="2.2"></circle><circle cx="17" cy="14" r="8" stroke="#15803D" stroke-width="2.2"></circle></svg>
+Couples Budget</a>
+<nav aria-label="Main" style="display: flex; gap: 4px; flex-wrap: wrap">
+<a href="Main.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Dashboard</a>
+<a href="Settings.dc.html" style="padding: 12px 14px; border-radius: 8px; font-size: 14px; font-weight: 600; text-decoration: none; color: #4A5361">Family settings</a>
+</nav>
+<div style="display: flex; align-items: center; gap: 12px; font-size: 14px; color: #4A5361">
+<span>Rivera family · 2027</span>
+<span style="display: flex; align-items: center; gap: 8px; color: #18202C; font-weight: 600"><span style="width: 32px; height: 32px; border-radius: 50%; background: #1D4ED8; color: #FFFFFF; display: flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700">D</span>Daniel</span>
+</div>
+</div>
+</header>
+<main style="max-width: 1040px; margin: 0 auto; padding: 28px 24px 48px; display: flex; flex-direction: column; gap: 24px">
+<nav aria-label="Budget steps" style="display: flex; flex-wrap: wrap; gap: 8px; font-size: 14px; font-weight: 600">
+<a href="Commit.dc.html" aria-current="step" style="padding: 10px 14px; border-radius: 999px; background: #1D4ED8; color: #FFFFFF; text-decoration: none">1 · Commit</a>
+<a href="Board.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E6EB; color: #4A5361; text-decoration: none">2 · Plan on board</a>
+<a href="Review.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E6EB; color: #4A5361; text-decoration: none">3 · Joint review</a>
+<a href="Final.dc.html" style="padding: 10px 14px; border-radius: 999px; background: #FFFFFF; border: 1px solid #E3E6EB; color: #4A5361; text-decoration: none">4 · Final budget</a>
+</nav>
+<div style="display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-end; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 6px; flex: 1 1 420px">
+<h1 style="margin: 0; font-size: 30px; font-weight: 700; letter-spacing: -0.02em">How much will you put in for 2027?</h1>
+<p style="margin: 0; font-size: 16px; color: #4A5361">Set your own contribution to each bucket. You'll use it to pick expenses on the next step.</p>
+</div>
+<span style="font-size: 13px; font-weight: 600; padding: 6px 12px; border-radius: 999px; background: {{ statusBg }}; color: {{ statusFg }}">{{ statusLabel }}</span>
+</div>
+<div style="display: flex; gap: 10px; align-items: center; padding: 12px 16px; border-radius: 10px; background: #FFFFFF; border: 1px solid #E3E6EB; font-size: 14px; color: #4A5361">
+<svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true" style="flex: none"><rect x="3" y="7" width="10" height="7" rx="1.5" stroke="currentColor" stroke-width="1.6"></rect><path d="M5.5 7V5a2.5 2.5 0 015 0v2" stroke="currentColor" stroke-width="1.6"></path></svg>
+<span>Maria won't see these amounts until the joint review.</span>
+</div>
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px">
+<section aria-labelledby="reg-h" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="reg-h" style="margin: 0; font-size: 18px; font-weight: 700">Regular bucket</h2>
+<p style="margin: 0; font-size: 14px; color: #4A5361; line-height: 1.5">A monthly amount for recurring expenses like housing, utilities and groceries.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="reg-amt" style="font-size: 14px; font-weight: 600">Monthly contribution</label>
+<div style="display: flex; align-items: center; border: 1px solid #CBD2DB; border-radius: 10px; height: 52px; padding: 0 14px; gap: 6px; background: #FFFFFF">
+<span style="font-size: 20px; color: #4A5361">$</span>
+<input id="reg-amt" type="number" min="0" step="50" value="{{ regular }}" onChange="{{ onRegular }}" disabled="{{ submitted }}" style="flex: 1; min-width: 0; border: none; outline-offset: 4px; font: inherit; font-size: 22px; font-weight: 700; color: #18202C; background: transparent">
+<span style="font-size: 15px; color: #4A5361">/ month</span>
+</div>
+</div>
+<div style="display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 10px; background: #E8EEFC; font-size: 14px; color: #1E3A8A">
+<span>× 12 months</span><span style="font-weight: 700">{{ regularYear }} / year</span>
+</div>
+</section>
+<section aria-labelledby="sp-h" style="background: #FFFFFF; border: 1px solid #E3E6EB; border-radius: 16px; padding: 24px; display: flex; flex-direction: column; gap: 16px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<h2 id="sp-h" style="margin: 0; font-size: 18px; font-weight: 700">Special projects bucket</h2>
+<p style="margin: 0; font-size: 14px; color: #4A5361; line-height: 1.5">A yearly amount for one-off or larger items like holidays, repairs and gifts.</p>
+</div>
+<div style="display: flex; flex-direction: column; gap: 6px">
+<label for="sp-amt" style="font-size: 14px; font-weight: 600">Annual contribution</label>
+<div style="display: flex; align-items: center; border: 1px solid #CBD2DB; border-radius: 10px; height: 52px; padding: 0 14px; gap: 6px; background: #FFFFFF">
+<span style="font-size: 20px; color: #4A5361">$</span>
+<input id="sp-amt" type="number" min="0" step="100" value="{{ special }}" onChange="{{ onSpecial }}" disabled="{{ submitted }}" style="flex: 1; min-width: 0; border: none; outline-offset: 4px; font: inherit; font-size: 22px; font-weight: 700; color: #18202C; background: transparent">
+<span style="font-size: 15px; color: #4A5361">/ year</span>
+</div>
+</div>
+<div style="display: flex; justify-content: space-between; padding: 12px 14px; border-radius: 10px; background: #F6F7F9; font-size: 14px; color: #4A5361">
+<span>Unused regular budget can roll in at the joint review</span>
+</div>
+</section>
+</div>
+<section aria-label="Summary" style="background: #18202C; color: #FFFFFF; border-radius: 16px; padding: 24px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 20px">
+<div style="display: flex; flex-direction: column; gap: 4px">
+<span style="font-size: 14px; color: #C9D0DA">Your total commitment for 2027</span>
+<span style="font-size: 34px; font-weight: 700; letter-spacing: -0.02em">{{ total }}</span>
+<span style="font-size: 14px; color: #C9D0DA">{{ regularYear }} regular + {{ specialLabel }} special projects</span>
+</div>
+<div style="display: flex; gap: 10px; flex-wrap: wrap">
+<sc-if value="{{ notSubmitted }}" hint-placeholder-val="{{ true }}">
+<button type="button" onClick="{{ submit }}" style="height: 48px; padding: 0 22px; border: none; border-radius: 10px; background: #FFFFFF; color: #18202C; font: inherit; font-size: 15px; font-weight: 700; cursor: pointer">Submit commitment</button>
+</sc-if>
+<sc-if value="{{ submitted }}" hint-placeholder-val="{{ false }}">
+<button type="button" onClick="{{ edit }}" style="height: 48px; padding: 0 18px; border: 1px solid #5B6472; border-radius: 10px; background: transparent; color: #FFFFFF; font: inherit; font-size: 15px; font-weight: 600; cursor: pointer">Edit</button>
+<a href="Board.dc.html" style="height: 48px; padding: 0 22px; border-radius: 10px; background: #FFFFFF; color: #18202C; font-size: 15px; font-weight: 700; text-decoration: none; display: flex; align-items: center">Next: plan expenses</a>
+</sc-if>
+</div>
+</section>
+</main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":960}}'>
+class Component extends DCLogic {
+renderVals() {
+const s = this.state || {};
+const fmt = (n) => '$' + Math.round(n || 0).toLocaleString('en-US');
+const regular = s.regular ?? 4500;
+const special = s.special ?? 8000;
+const submitted = !!s.submitted;
+const num = (v) => { const n = parseFloat(v); return isNaN(n) ? '' : n; };
+return {
+regular, special, submitted, notSubmitted: !submitted,
+regularYear: fmt((regular || 0) * 12),
+specialLabel: fmt(special),
+total: fmt((regular || 0) * 12 + (special || 0)),
+statusLabel: submitted ? 'Submitted' : 'Draft',
+statusBg: submitted ? '#E7F4EC' : '#EAEDF2',
+statusFg: submitted ? '#15803D' : '#4A5361',
+onRegular: (e) => this.setState({ regular: num(e.target.value) }),
+onSpecial: (e) => this.setState({ special: num(e.target.value) }),
+submit: () => this.setState({ submitted: true }),
+edit: () => this.setState({ submitted: false })
+};
+}
+}
+</script>
+</body>
+</html>

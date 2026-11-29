@@ -1,0 +1,307 @@
+// Couples Budget Planner – data model.
+// Money is always stored as integers in minor units (cents). Regular amounts are per month,
+// special project amounts are per year.
+// Every table that holds family data carries `familyId`, so queries can always be scoped to the
+// signed-in user's family.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ---------- Auth.js ----------
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts    Account[]
+  sessions    Session[]
+  memberships Membership[]
+}
+
+model Account {
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([provider, providerAccountId])
+}
+
+model Session {
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  identifier String
+  token      String
+  expires    DateTime
+
+  @@id([identifier, token])
+}
+
+// ---------- Families ----------
+
+enum MemberRole {
+  owner
+  partner
+}
+
+enum PartnerSlot {
+  A
+  B
+}
+
+model Family {
+  id        String   @id @default(cuid())
+  name      String
+  currency  String   @default("USD") // ISO 4217
+  language  String   @default("en") // BCP 47
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  memberships Membership[]
+  invites     Invite[]
+  budgetYears BudgetYear[]
+}
+
+model Membership {
+  id        String      @id @default(cuid())
+  familyId  String
+  userId    String
+  role      MemberRole
+  slot      PartnerSlot
+  createdAt DateTime    @default(now())
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  // One slot each (so at most two partners), and a user belongs to one family.
+  @@unique([familyId, slot])
+  @@unique([userId])
+}
+
+model Invite {
+  id          String    @id @default(cuid())
+  familyId    String
+  email       String
+  // SHA-256 of the token in the invite link. The raw token is only ever in the email.
+  tokenHash   String    @unique
+  invitedById String
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  acceptedBy  String?
+  createdAt   DateTime  @default(now())
+
+  family Family @relation(fields: [familyId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+}
+
+// ---------- Budget year ----------
+
+enum BudgetYearStatus {
+  setup
+  planning
+  review
+  approved
+}
+
+model BudgetYear {
+  id              String           @id @default(cuid())
+  familyId        String
+  year            Int
+  status          BudgetYearStatus @default(setup)
+  rolloverEnabled Boolean          @default(true)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  family           Family            @relation(fields: [familyId], references: [id], onDelete: Cascade)
+  commitments      Commitment[]
+  boardSubmissions BoardSubmission[]
+  importBatches    ImportBatch[]
+  expenses         Expense[]
+  allocations      Allocation[]
+  approvals        Approval[]
+  reviewEvents     ReviewEvent[]
+
+  @@unique([familyId, year])
+}
+
+enum CommitmentStatus {
+  draft
+  submitted
+}
+
+model Commitment {
+  id             String           @id @default(cuid())
+  familyId       String
+  budgetYearId   String
+  userId         String
+  regularMonthly Int              @default(0) // minor units per month
+  specialAnnual  Int              @default(0) // minor units per year
+  status         CommitmentStatus @default(draft)
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime         @updatedAt
+
+  budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetYearId, userId])
+  @@index([familyId])
+}
+
+model BoardSubmission {
+  id           String   @id @default(cuid())
+  familyId     String
+  budgetYearId String
+  userId       String
+  submittedAt  DateTime @default(now())
+
+  budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetYearId, userId])
+  @@index([familyId])
+}
+
+model ImportBatch {
+  id           String   @id @default(cuid())
+  familyId     String
+  budgetYearId String
+  fileName     String
+  uploadedBy   String
+  importedRows Int
+  skippedRows  Int
+  createdAt    DateTime @default(now())
+
+  budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
+  expenses   Expense[]
+
+  @@index([familyId])
+}
+
+enum Bucket {
+  regular
+  special
+}
+
+enum ExpenseSource {
+  import
+  manual
+}
+
+enum ExpenseState {
+  active
+  removed
+  missing_from_import
+}
+
+model Expense {
+  id             String        @id @default(cuid())
+  familyId       String
+  budgetYearId   String
+  category       String
+  subcategory    String
+  // lower(trim(category)) + U+001F + lower(trim(subcategory)), for imported and manual expenses
+  // alike: category + subcategory is unique within a budget year, case-insensitively, and a
+  // corrected import file is matched on it.
+  lineKey        String
+  bucket         Bucket
+  amount         Int // minor units: per month for regular, per year for special
+  previousAmount Int?
+  source         ExpenseSource
+  createdBy      String
+  importBatchId  String?
+  state          ExpenseState  @default(active)
+  removedReason  String?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  budgetYear   BudgetYear    @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
+  importBatch  ImportBatch?  @relation(fields: [importBatchId], references: [id], onDelete: SetNull)
+  allocation   Allocation?
+  reviewEvents ReviewEvent[]
+
+  @@unique([budgetYearId, lineKey])
+  @@index([familyId])
+}
+
+enum AllocationMode {
+  single
+  split
+}
+
+model Allocation {
+  id           String         @id @default(cuid())
+  familyId     String
+  budgetYearId String
+  // Unique: the first partner to take an expense gets it.
+  expenseId    String         @unique
+  mode         AllocationMode @default(single)
+  ownerUserId  String?
+  splitPercentA Int?
+  takenAt      DateTime       @default(now())
+
+  budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
+  expense    Expense    @relation(fields: [expenseId], references: [id], onDelete: Cascade)
+
+  @@index([familyId])
+  @@index([budgetYearId])
+}
+
+model Approval {
+  id           String   @id @default(cuid())
+  familyId     String
+  budgetYearId String
+  userId       String
+  approvedAt   DateTime @default(now())
+
+  budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
+
+  @@unique([budgetYearId, userId])
+  @@index([familyId])
+}
+
+model ReviewEvent {
+  id           String   @id @default(cuid())
+  familyId     String
+  budgetYearId String
+  userId       String
+  expenseId    String?
+  action       String
+  before       Json?
+  after        Json?
+  createdAt    DateTime @default(now())
+
+  budgetYear BudgetYear @relation(fields: [budgetYearId], references: [id], onDelete: Cascade)
+  expense    Expense?   @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+
+  @@index([familyId])
+  @@index([budgetYearId, createdAt])
+}

@@ -1,0 +1,40 @@
+import "server-only";
+import { PrismaAdapter } from "@auth/prisma-adapter";
+import NextAuth from "next-auth";
+import Nodemailer from "next-auth/providers/nodemailer";
+import { getTranslations } from "next-intl/server";
+import { db } from "@/lib/db";
+import { sendMail } from "@/server/mailer";
+
+export const { handlers, auth, signIn, signOut } = NextAuth({
+  adapter: PrismaAdapter(db),
+  session: { strategy: "database" },
+  providers: [
+    Nodemailer({
+      // Only used when EMAIL_SERVER is set; the placeholder satisfies the provider's check.
+      server: process.env.EMAIL_SERVER || "smtp://localhost:25",
+      from: process.env.EMAIL_FROM,
+      async sendVerificationRequest({ identifier, url }) {
+        const t = await getTranslations("email.signIn");
+        await sendMail({
+          kind: "signin",
+          to: identifier,
+          subject: t("subject"),
+          text: t("text", { url }),
+          link: url,
+        });
+      },
+    }),
+  ],
+  callbacks: {
+    // Expose the user id: every service derives the family from it.
+    session({ session, user }) {
+      return { ...session, user: { ...session.user, id: user.id } };
+    },
+  },
+  pages: {
+    signIn: "/signin",
+    verifyRequest: "/signin/check-email",
+    error: "/signin",
+  },
+});
