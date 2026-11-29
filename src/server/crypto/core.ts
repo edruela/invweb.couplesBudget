@@ -377,24 +377,22 @@ export function attemptCounter(client: Client, table: "membership" | "invite", i
   // The two delegates differ only in their types; both have failedUnlocks/unlockLockedUntil.
   const delegate = client[table] as unknown as {
     updateMany(args: { where: object; data: object }): Promise<{ count: number }>;
-    findUniqueOrThrow(args: {
-      where: { id: string };
-      select: { failedUnlocks: true };
-    }): Promise<{ failedUnlocks: number }>;
   };
+  // From the fixed union above, never from input.
+  const tableName = table === "membership" ? '"Membership"' : '"Invite"';
   return {
     /** Counts one attempt and returns the attempts so far; null while the row is locked. */
     async reserve(now: Date): Promise<number | null> {
-      const reserved = await delegate.updateMany({
-        where: { id, OR: [{ unlockLockedUntil: null }, { unlockLockedUntil: { lte: now } }] },
-        data: { failedUnlocks: { increment: 1 } },
-      });
-      if (reserved.count !== 1) return null;
-      const row = await delegate.findUniqueOrThrow({
-        where: { id },
-        select: { failedUnlocks: true },
-      });
-      return row.failedUnlocks;
+      // One statement: the count returned is the one this attempt wrote. A separate read could
+      // see a parallel attempt's lock() reset it to 0 and let an extra guess through.
+      const rows = await client.$queryRawUnsafe<{ failedUnlocks: number }[]>(
+        `UPDATE ${tableName} SET "failedUnlocks" = "failedUnlocks" + 1
+         WHERE "id" = $1 AND ("unlockLockedUntil" IS NULL OR "unlockLockedUntil" <= $2)
+         RETURNING "failedUnlocks"`,
+        id,
+        now,
+      );
+      return rows[0]?.failedUnlocks ?? null;
     },
     lock: (until: Date) =>
       delegate.updateMany({ where: { id }, data: { failedUnlocks: 0, unlockLockedUntil: until } }),

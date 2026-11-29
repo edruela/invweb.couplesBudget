@@ -25,6 +25,7 @@ import {
   unlockWithPasskey,
   unlockWithPassphrase,
 } from "./index";
+import { attemptCounter, limitedAttempt } from "./core";
 
 const world = testWorld("encryption");
 
@@ -279,6 +280,25 @@ describe("the family passphrase", () => {
     expect(codes).toContain("unlock_locked");
     // Up to eight Argon2id derivations at once: more than the default 5 s on a busy machine.
   }, 30_000);
+
+  it("never lets a parallel attempt past the limit when another one locks", async () => {
+    // With an instant check the race between counting, locking and reading the count back
+    // shows up within a few rounds; with Argon2 it only shows now and then.
+    const couple = await world.couple();
+    const membership = await db.membership.findUniqueOrThrow({ where: { userId: couple.owner } });
+    for (let round = 0; round < 30; round++) {
+      await db.membership.update({
+        where: { id: membership.id },
+        data: { failedUnlocks: 0, unlockLockedUntil: null },
+      });
+      const counter = attemptCounter(db, "membership", membership.id);
+      const outcomes = await Promise.all(
+        Array.from({ length: 8 }, () => limitedAttempt(counter, async () => null)),
+      );
+      const checked = outcomes.filter((o) => !o.ok && o.reason === "wrong_passphrase");
+      expect(checked.length, `round ${round}`).toBeLessThanOrEqual(MAX_UNLOCK_ATTEMPTS - 1);
+    }
+  });
 });
 
 describe("passkey wraps", () => {
