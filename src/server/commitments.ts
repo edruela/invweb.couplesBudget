@@ -1,8 +1,11 @@
 import "server-only";
+import { newId } from "@/lib/ids";
 import { z } from "zod";
 import { canEditCommitment, parseCommitment } from "@/domain/commitment";
 import { db } from "@/lib/db";
+import { familyCrypto, identity, type Actor } from "./crypto";
 import { ServiceError } from "./errors";
+import { decryptCommitment as commitmentAmounts, encryptCommitment } from "./records";
 import { currentBudgetYear, requireFamilyContext } from "./tenant";
 
 const saveInput = z.object({
@@ -15,8 +18,10 @@ const saveInput = z.object({
  * The signed-in partner's own commitment. Privacy: the other partner's commitment is only ever
  * read for its status, never its amounts.
  */
-export async function getCommitmentPage(userId: string) {
+export async function getCommitmentPage(actor: Actor) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const year = await currentBudgetYear(ctx);
   if (!year) throw new ServiceError("no_budget_year");
 
@@ -27,11 +32,11 @@ export async function getCommitmentPage(userId: string) {
     }),
     db.commitment.findUnique({
       where: { budgetYearId_userId: { budgetYearId: year.id, userId } },
-      select: { regularMonthly: true, specialAnnual: true, status: true },
+      select: { id: true, regularMonthlyEnc: true, specialAnnualEnc: true, status: true },
     }),
     db.membership.findFirst({
       where: { familyId: ctx.familyId, userId: { not: userId } },
-      select: { user: { select: { id: true, name: true, email: true } } },
+      select: { user: { select: { id: true, nameEnc: true, emailEnc: true } } },
     }),
   ]);
   const partnerCommitment = partner
@@ -40,6 +45,7 @@ export async function getCommitmentPage(userId: string) {
         select: { status: true },
       })
     : null;
+  const partnerUser = partner ? (await identity()).user(partner.user) : null;
 
   const rule = canEditCommitment({ yearStatus: year.status, status: mine?.status ?? null });
   return {
@@ -47,10 +53,10 @@ export async function getCommitmentPage(userId: string) {
     yearStatus: year.status,
     currency: family.currency,
     language: family.language,
-    mine,
-    partner: partner
+    mine: mine ? { ...commitmentAmounts(crypto, mine), status: mine.status } : null,
+    partner: partnerUser
       ? {
-          name: partner.user.name ?? partner.user.email,
+          name: partnerUser.name ?? partnerUser.email,
           status: partnerCommitment?.status ?? ("none" as const),
         }
       : null,
@@ -59,8 +65,10 @@ export async function getCommitmentPage(userId: string) {
   };
 }
 
-export async function saveCommitment(userId: string, raw: unknown) {
+export async function saveCommitment(actor: Actor, raw: unknown) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const parsedInput = saveInput.safeParse(raw);
   if (!parsedInput.success) throw new ServiceError("invalid_input");
   const { intent, ...amountsText } = parsedInput.data;
@@ -94,12 +102,22 @@ export async function saveCommitment(userId: string, raw: unknown) {
     const rule = canEditCommitment({ yearStatus: locked.status, status: existing?.status ?? null });
     if (!rule.ok) throw new ServiceError(rule.error);
 
-    const data = { ...parsed.amounts, status };
     if (existing) {
-      await tx.commitment.update({ where: { id: existing.id }, data });
+      await tx.commitment.update({
+        where: { id: existing.id },
+        data: { ...encryptCommitment(crypto, existing.id, parsed.amounts), status },
+      });
     } else {
+      const id = newId();
       await tx.commitment.create({
-        data: { familyId: ctx.familyId, budgetYearId: year.id, userId, ...data },
+        data: {
+          id,
+          familyId: ctx.familyId,
+          budgetYearId: year.id,
+          userId,
+          ...encryptCommitment(crypto, id, parsed.amounts),
+          status,
+        },
       });
     }
     return { status };

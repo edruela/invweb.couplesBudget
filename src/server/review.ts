@@ -1,8 +1,9 @@
 import "server-only";
+import { newId } from "@/lib/ids";
 import { z } from "zod";
 import { MAX_COMMITMENT, parseCommitment } from "@/domain/commitment";
 import type { Slot } from "@/domain/family";
-import { expenseKey, type Bucket } from "@/domain/import";
+import type { Bucket } from "@/domain/import";
 import { parseAmount } from "@/domain/money";
 import {
   MAX_SPLIT_PERCENT,
@@ -22,7 +23,21 @@ import {
 } from "@/domain/review";
 import type { Prisma } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
+import { familyCrypto, type Actor, type FamilyCipher } from "./crypto";
 import { ServiceError } from "./errors";
+import { displayName, familyMembers } from "./members";
+import {
+  byCategory,
+  decryptCommitment,
+  decryptExpense,
+  decryptSplit,
+  encryptCommitment,
+  encryptExpense,
+  encryptNewExpense,
+  encryptReviewEvent,
+  encryptSplit,
+  EXPENSE_ENC_SELECT,
+} from "./records";
 import { currentBudgetYear, requireFamilyContext, type FamilyContext } from "./tenant";
 
 /** Upper limit for one expense: 10 million in the family currency. */
@@ -127,10 +142,7 @@ export type ReviewPage =
 type Client = typeof db | Prisma.TransactionClient;
 
 async function membersOf(client: Client, familyId: string) {
-  const members = await client.membership.findMany({
-    where: { familyId },
-    select: { slot: true, user: { select: { id: true, name: true, email: true } } },
-  });
+  const members = await familyMembers(familyId, client);
   const bySlot = (slot: Slot) => members.find((m) => m.slot === slot)?.user ?? null;
   const slotOf = (userId: string | null): Slot | null =>
     members.find((m) => m.user.id === userId)?.slot ?? null;
@@ -155,23 +167,55 @@ function coverOf(
 }
 
 const ROW_SELECT = {
-  id: true,
-  category: true,
-  subcategory: true,
+  ...EXPENSE_ENC_SELECT,
   bucket: true,
-  amount: true,
   source: true,
   state: true,
-  removedReason: true,
-  allocation: { select: { mode: true, ownerUserId: true, splitPercentA: true } },
+  allocation: {
+    select: { id: true, mode: true, ownerUserId: true, splitPercentAEnc: true },
+  },
 } as const;
+
+type EncryptedRow = Prisma.ExpenseGetPayload<{ select: typeof ROW_SELECT }>;
+
+/** An expense row with its values decrypted and its cover worked out. */
+function plainRow(
+  crypto: FamilyCipher,
+  row: EncryptedRow,
+  slotOf: (id: string | null) => Slot | null,
+) {
+  const plain = decryptExpense(crypto, row);
+  const allocation = row.allocation
+    ? {
+        id: row.allocation.id,
+        mode: row.allocation.mode,
+        ownerUserId: row.allocation.ownerUserId,
+        splitPercentA: decryptSplit(crypto, row.allocation),
+      }
+    : null;
+  return {
+    id: row.id,
+    category: plain.category,
+    subcategory: plain.subcategory,
+    bucket: row.bucket,
+    amount: plain.amount,
+    source: row.source,
+    state: row.state,
+    removedReason: plain.removedReason,
+    cover: coverOf(allocation, slotOf),
+  };
+}
+
+const BUCKET_ORDER: Record<Bucket, number> = { regular: 0, special: 1 };
 
 /**
  * Everything the joint review shows. Both partners' amounts are read only once the year is in
  * review (or approved), so nothing leaks before the joint review.
  */
-export async function getReviewPage(userId: string): Promise<ReviewPage> {
+export async function getReviewPage(actor: Actor): Promise<ReviewPage> {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const year = await currentBudgetYear(ctx);
   if (!year) return { open: false, year: null, status: null };
   const { bySlot, slotOf } = await membersOf(db, ctx.familyId);
@@ -189,32 +233,30 @@ export async function getReviewPage(userId: string): Promise<ReviewPage> {
     }),
     db.commitment.findMany({
       where: scope,
-      select: { userId: true, regularMonthly: true, specialAnnual: true },
+      select: { id: true, userId: true, regularMonthlyEnc: true, specialAnnualEnc: true },
     }),
     db.approval.findMany({ where: scope, select: { userId: true } }),
-    db.expense.findMany({
-      where: scope,
-      select: ROW_SELECT,
-      orderBy: [{ bucket: "asc" }, { category: "asc" }, { subcategory: "asc" }],
-    }),
+    db.expense.findMany({ where: scope, select: ROW_SELECT }),
   ]);
 
   const commitmentOf = (user: { id: string }) => {
     const c = commitments.find((x) => x.userId === user.id);
-    return { regularMonthly: c?.regularMonthly ?? 0, specialAnnual: c?.specialAnnual ?? 0 };
+    return c ? decryptCommitment(crypto, c) : { regularMonthly: 0, specialAnnual: 0 };
   };
   const partner = (slot: Slot, user: { id: string; name: string | null; email: string }) => ({
     slot,
-    name: user.name ?? user.email,
+    name: displayName(user),
     isMe: user.id === userId,
     approved: approvals.some((a) => a.userId === user.id),
     commitment: commitmentOf(user),
   });
 
-  const rows: ReviewRow[] = expenses.map(({ allocation, ...expense }) => {
-    const cover = coverOf(allocation, slotOf);
-    return { ...expense, cover, shares: sharesOf({ ...expense, cover }) };
-  });
+  const rows: ReviewRow[] = expenses
+    .map((row) => {
+      const expense = plainRow(crypto, row, slotOf);
+      return { ...expense, shares: sharesOf(expense) };
+    })
+    .sort((a, b) => BUCKET_ORDER[a.bucket] - BUCKET_ORDER[b.bucket] || byCategory(a, b));
 
   const totals = reviewTotals({
     commitments: { A: commitmentOf(userA), B: commitmentOf(userB) },
@@ -245,13 +287,14 @@ interface ReviewChange {
   expenseId?: string;
   action:
     "assign" | "edit_amount" | "remove" | "restore" | "add" | "rollover" | "adjust_commitment";
-  before: Prisma.InputJsonValue | null;
-  after: Prisma.InputJsonValue | null;
+  before: unknown;
+  after: unknown;
 }
 
 interface ReviewScope {
   tx: Prisma.TransactionClient;
   ctx: FamilyContext;
+  crypto: FamilyCipher;
   year: { id: string; rolloverEnabled: boolean };
   currency: string;
   bySlot: (slot: Slot) => { id: string } | null;
@@ -260,13 +303,16 @@ interface ReviewScope {
 
 /**
  * Runs one change of the joint review: locks the budget year, checks it is in review, and, when
- * something actually changed, logs it and clears both approvals. A no-op changes nothing.
+ * something actually changed, logs it (encrypted) and clears both approvals. A no-op changes
+ * nothing.
  */
 async function change(
-  userId: string,
+  actor: Actor,
   run: (scope: ReviewScope) => Promise<ReviewChange[]>,
 ): Promise<{ changed: boolean }> {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  const crypto = familyCrypto(actor, ctx);
   const family = await db.family.findUniqueOrThrow({
     where: { id: ctx.familyId },
     select: { currency: true },
@@ -280,20 +326,31 @@ async function change(
     const { bySlot, slotOf } = await membersOf(tx, ctx.familyId);
     if (!bySlot("A") || !bySlot("B")) throw new ServiceError("partner_missing");
 
-    const changes = await run({ tx, ctx, year: locked, currency: family.currency, bySlot, slotOf });
+    const changes = await run({
+      tx,
+      ctx,
+      crypto,
+      year: locked,
+      currency: family.currency,
+      bySlot,
+      slotOf,
+    });
     if (changes.length === 0) return { changed: false };
 
     await tx.approval.deleteMany({ where: { familyId: ctx.familyId, budgetYearId: locked.id } });
     await tx.reviewEvent.createMany({
-      data: changes.map((c) => ({
-        familyId: ctx.familyId,
-        budgetYearId: locked.id,
-        userId,
-        expenseId: c.expenseId ?? null,
-        action: c.action,
-        before: c.before ?? undefined,
-        after: c.after ?? undefined,
-      })),
+      data: changes.map((c) => {
+        const id = newId();
+        return {
+          id,
+          familyId: ctx.familyId,
+          budgetYearId: locked.id,
+          userId,
+          expenseId: c.expenseId ?? null,
+          action: c.action,
+          ...encryptReviewEvent(crypto, id, { before: c.before, after: c.after }),
+        };
+      }),
     });
     return { changed: true };
   });
@@ -306,7 +363,10 @@ async function findExpense(scope: ReviewScope, expenseId: string) {
     select: ROW_SELECT,
   });
   if (!expense) throw new ServiceError("expense_not_found");
-  return { ...expense, cover: coverOf(expense.allocation, scope.slotOf) };
+  return {
+    ...plainRow(scope.crypto, expense, scope.slotOf),
+    allocationId: expense.allocation?.id ?? null,
+  };
 }
 
 const label = (e: { category: string; subcategory: string; bucket: Bucket }) => ({
@@ -315,35 +375,56 @@ const label = (e: { category: string; subcategory: string; bucket: Bucket }) => 
   bucket: e.bucket,
 });
 
-async function writeCover(scope: ReviewScope, expenseId: string, cover: Cover) {
-  const { tx, ctx, year } = scope;
+async function writeCover(
+  scope: ReviewScope,
+  expense: { id: string; allocationId: string | null },
+  cover: Cover,
+) {
+  const { tx, ctx, year, crypto } = scope;
   if (cover.kind === "none") {
-    await tx.allocation.deleteMany({ where: { expenseId, familyId: ctx.familyId } });
+    await tx.allocation.deleteMany({ where: { expenseId: expense.id, familyId: ctx.familyId } });
     return;
   }
+  // The allocation's id is part of the split's AAD, so it is fixed before writing.
+  const allocationId = expense.allocationId ?? newId();
   const data =
     cover.kind === "single"
       ? {
           mode: "single" as const,
           ownerUserId: scope.bySlot(cover.slot)!.id,
-          splitPercentA: null,
+          splitPercentAEnc: null,
         }
-      : { mode: "split" as const, ownerUserId: null, splitPercentA: cover.percentA };
-  await tx.allocation.upsert({
-    where: { expenseId },
-    create: { familyId: ctx.familyId, budgetYearId: year.id, expenseId, ...data },
-    update: data,
-  });
+      : {
+          mode: "split" as const,
+          ownerUserId: null,
+          splitPercentAEnc: encryptSplit(crypto, allocationId, cover.percentA),
+        };
+  if (expense.allocationId) {
+    await tx.allocation.update({
+      where: { id: allocationId, familyId: ctx.familyId },
+      data,
+    });
+  } else {
+    await tx.allocation.create({
+      data: {
+        id: allocationId,
+        familyId: ctx.familyId,
+        budgetYearId: year.id,
+        expenseId: expense.id,
+        ...data,
+      },
+    });
+  }
 }
 
 /** Assigns an active expense to partner A, partner B, a split, or nobody. */
-export async function assignExpense(userId: string, raw: unknown) {
+export async function assignExpense(actor: Actor, raw: unknown) {
   const input = parse(assignInput, raw);
-  return change(userId, async (scope) => {
+  return change(actor, async (scope) => {
     const expense = await findExpense(scope, input.expenseId);
     if (expense.state !== "active") throw new ServiceError("expense_not_active");
     if (sameCover(expense.cover, input.cover)) return [];
-    await writeCover(scope, expense.id, input.cover);
+    await writeCover(scope, expense, input.cover);
     return [
       {
         expenseId: expense.id,
@@ -356,9 +437,9 @@ export async function assignExpense(userId: string, raw: unknown) {
 }
 
 /** Edits the planned amount of an active expense (per month for regular, per year for special). */
-export async function editExpenseAmount(userId: string, raw: unknown) {
+export async function editExpenseAmount(actor: Actor, raw: unknown) {
   const input = parse(amountInput, raw);
-  return change(userId, async (scope) => {
+  return change(actor, async (scope) => {
     const amount = parseExpenseAmount(input.amount, scope.currency);
     if (!amount.ok) throw new ServiceError("invalid_input", { amount: amount.error });
     const expense = await findExpense(scope, input.expenseId);
@@ -366,7 +447,7 @@ export async function editExpenseAmount(userId: string, raw: unknown) {
     if (expense.amount === amount.minor) return [];
     await scope.tx.expense.update({
       where: { id: expense.id, familyId: scope.ctx.familyId },
-      data: { amount: amount.minor },
+      data: encryptExpense(scope.crypto, expense.id, { amount: amount.minor }),
     });
     return [
       {
@@ -383,17 +464,20 @@ export async function editExpenseAmount(userId: string, raw: unknown) {
  * Removes an expense from this year's budget, with an optional reason. Its cover is cleared, so a
  * restored expense comes back as not covered.
  */
-export async function removeExpense(userId: string, raw: unknown) {
+export async function removeExpense(actor: Actor, raw: unknown) {
   const input = parse(removeInput, raw);
-  return change(userId, async (scope) => {
+  return change(actor, async (scope) => {
     const expense = await findExpense(scope, input.expenseId);
     if (expense.state === "removed") return [];
     const reason = input.reason ? input.reason : null;
     await scope.tx.expense.update({
       where: { id: expense.id, familyId: scope.ctx.familyId },
-      data: { state: "removed", removedReason: reason },
+      data: {
+        state: "removed",
+        ...encryptExpense(scope.crypto, expense.id, { removedReason: reason }),
+      },
     });
-    await writeCover(scope, expense.id, { kind: "none" });
+    await writeCover(scope, expense, { kind: "none" });
     return [
       {
         expenseId: expense.id,
@@ -409,14 +493,14 @@ export async function removeExpense(userId: string, raw: unknown) {
  * Brings a removed or missing-from-import expense back into the budget. A missing expense keeps
  * whoever covered it; a removed one comes back as not covered.
  */
-export async function restoreExpense(userId: string, raw: unknown) {
+export async function restoreExpense(actor: Actor, raw: unknown) {
   const input = parse(restoreInput, raw);
-  return change(userId, async (scope) => {
+  return change(actor, async (scope) => {
     const expense = await findExpense(scope, input.expenseId);
     if (expense.state === "active") return [];
     await scope.tx.expense.update({
       where: { id: expense.id, familyId: scope.ctx.familyId },
-      data: { state: "active", removedReason: null },
+      data: { state: "active", removedReasonEnc: null },
     });
     return [
       {
@@ -432,9 +516,9 @@ export async function restoreExpense(userId: string, raw: unknown) {
 export type NameFieldError = "required" | "too_long";
 
 /** Adds an expense together. Same shape and uniqueness as imported ones (category › subcategory). */
-export async function addReviewExpense(userId: string, raw: unknown) {
+export async function addReviewExpense(actor: Actor, raw: unknown) {
   const input = parse(addInput, raw);
-  return change(userId, async (scope) => {
+  return change(actor, async (scope) => {
     const fields: Record<string, string> = {};
     const category = input.category.trim().replace(/\s+/g, " ");
     const subcategory = input.subcategory.trim().replace(/\s+/g, " ");
@@ -451,30 +535,36 @@ export async function addReviewExpense(userId: string, raw: unknown) {
       throw new ServiceError("invalid_input", fields);
     }
 
-    const lineKey = expenseKey(category, subcategory);
+    const id = newId();
+    const encrypted = encryptNewExpense(scope.crypto, id, {
+      category,
+      subcategory,
+      amount: amount.minor,
+    });
     const existing = await scope.tx.expense.findUnique({
-      where: { budgetYearId_lineKey: { budgetYearId: scope.year.id, lineKey } },
+      where: {
+        budgetYearId_lineKey: { budgetYearId: scope.year.id, lineKey: encrypted.lineKey },
+      },
       select: { id: true },
     });
     if (existing) throw new ServiceError("expense_exists");
 
-    const expense = await scope.tx.expense.create({
+    await scope.tx.expense.create({
       data: {
+        id,
         familyId: scope.ctx.familyId,
         budgetYearId: scope.year.id,
-        category,
-        subcategory,
-        lineKey,
+        ...encrypted,
         bucket: input.bucket,
-        amount: amount.minor,
         source: "manual",
         createdBy: scope.ctx.userId,
       },
     });
-    await writeCover(scope, expense.id, input.cover);
+    const expense = { id, category, subcategory, bucket: input.bucket, allocationId: null };
+    await writeCover(scope, expense, input.cover);
     return [
       {
-        expenseId: expense.id,
+        expenseId: id,
         action: "add",
         before: null,
         after: { ...label(expense), amount: amount.minor, cover: input.cover },
@@ -484,9 +574,9 @@ export async function addReviewExpense(userId: string, raw: unknown) {
 }
 
 /** Switches the roll-over of unused regular budget into special projects on or off. */
-export async function setRollover(userId: string, raw: unknown) {
+export async function setRollover(actor: Actor, raw: unknown) {
   const input = parse(rolloverInput, raw);
-  return change(userId, async (scope) => {
+  return change(actor, async (scope) => {
     if (scope.year.rolloverEnabled === input.enabled) return [];
     await scope.tx.budgetYear.update({
       where: { id: scope.year.id, familyId: scope.ctx.familyId },
@@ -506,9 +596,9 @@ export async function setRollover(userId: string, raw: unknown) {
  * Adjusts either partner's commitment together. The partner is picked by slot and looked up in
  * the signed-in user's family, never by a user id from the client.
  */
-export async function adjustCommitment(userId: string, raw: unknown) {
+export async function adjustCommitment(actor: Actor, raw: unknown) {
   const input = parse(commitmentInput, raw);
-  return change(userId, async (scope) => {
+  return change(actor, async (scope) => {
     const parsed = parseCommitment(
       { regularMonthly: input.regularMonthly, specialAnnual: input.specialAnnual },
       { currency: scope.currency, submit: true },
@@ -521,10 +611,11 @@ export async function adjustCommitment(userId: string, raw: unknown) {
     }
     const partner = scope.bySlot(input.slot)!;
     const where = { budgetYearId_userId: { budgetYearId: scope.year.id, userId: partner.id } };
-    const existing = await scope.tx.commitment.findUnique({
+    const row = await scope.tx.commitment.findUnique({
       where,
-      select: { regularMonthly: true, specialAnnual: true },
+      select: { id: true, regularMonthlyEnc: true, specialAnnualEnc: true },
     });
+    const existing = row ? decryptCommitment(scope.crypto, row) : null;
     const before = existing ?? { regularMonthly: 0, specialAnnual: 0 };
     if (
       existing &&
@@ -533,17 +624,24 @@ export async function adjustCommitment(userId: string, raw: unknown) {
     ) {
       return [];
     }
-    await scope.tx.commitment.upsert({
-      where,
-      create: {
-        familyId: scope.ctx.familyId,
-        budgetYearId: scope.year.id,
-        userId: partner.id,
-        ...parsed.amounts,
-        status: "submitted",
-      },
-      update: parsed.amounts,
-    });
+    if (row) {
+      await scope.tx.commitment.update({
+        where: { id: row.id },
+        data: encryptCommitment(scope.crypto, row.id, parsed.amounts),
+      });
+    } else {
+      const id = newId();
+      await scope.tx.commitment.create({
+        data: {
+          id,
+          familyId: scope.ctx.familyId,
+          budgetYearId: scope.year.id,
+          userId: partner.id,
+          ...encryptCommitment(scope.crypto, id, parsed.amounts),
+          status: "submitted",
+        },
+      });
+    }
     return [
       {
         action: "adjust_commitment",
@@ -569,11 +667,16 @@ async function lockReviewYear(tx: Prisma.TransactionClient, ctx: FamilyContext) 
  * The signed-in partner approves the budget. When both partners have approved, the year moves
  * to `approved`. Each partner approves for themselves only.
  */
-export async function approveBudget(userId: string) {
+export async function approveBudget(actor: Actor) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  familyCrypto(actor, ctx); // Only an unlocked session can approve.
   return db.$transaction(async (tx) => {
     const year = await lockReviewYear(tx, ctx);
-    const { members } = await membersOf(tx, ctx.familyId);
+    const members = await tx.membership.findMany({
+      where: { familyId: ctx.familyId },
+      select: { userId: true },
+    });
     await tx.approval.upsert({
       where: { budgetYearId_userId: { budgetYearId: year.id, userId } },
       create: { familyId: ctx.familyId, budgetYearId: year.id, userId },
@@ -584,7 +687,7 @@ export async function approveBudget(userId: string) {
       select: { userId: true },
     });
     const done = bothApproved(
-      members.map((m) => m.user.id),
+      members.map((m) => m.userId),
       approvals.map((a) => a.userId),
     );
     if (done) {
@@ -598,8 +701,10 @@ export async function approveBudget(userId: string) {
 }
 
 /** The signed-in partner takes back their approval (only while the year is still in review). */
-export async function withdrawApproval(userId: string) {
+export async function withdrawApproval(actor: Actor) {
+  const userId = actor.userId;
   const ctx = await requireFamilyContext(userId);
+  familyCrypto(actor, ctx); // Only an unlocked session can change approvals.
   return db.$transaction(async (tx) => {
     const year = await lockReviewYear(tx, ctx);
     await tx.approval.deleteMany({

@@ -3,12 +3,12 @@ import { getLocale, getTranslations } from "next-intl/server";
 import { Logo } from "@/components/Logo";
 import { SignOutButton } from "@/components/SignOutButton";
 import { currencyOptions } from "@/server/currency";
-import { requireSessionUser } from "@/server/session";
+import { requirePasskeyUser } from "@/server/passkeys/guards";
 import { findFamilyContext } from "@/server/tenant";
 import { OnboardingForm } from "./OnboardingForm";
 
 export default async function OnboardingPage() {
-  const user = await requireSessionUser("/onboarding");
+  const user = await requirePasskeyUser("/onboarding");
   if (await findFamilyContext(user.id)) redirect("/dashboard");
   const t = await getTranslations("onboarding");
   const thisYear = new Date().getFullYear();

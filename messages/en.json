@@ -39,15 +39,20 @@
     "expense_not_active": "Restore this expense first, then you can change it.",
     "expense_exists": "There's already an expense with this category and subcategory. Find it in the list, or restore it if it was removed.",
     "partner_missing": "Both partners need to be in the family for the joint review.",
-    "budget_not_approved": "The budget isn't approved yet. It can be exported or reopened once you've both approved it."
+    "budget_not_approved": "The budget isn't approved yet. It can be exported or reopened once you've both approved it.",
+    "family_locked": "Your family's budget is locked on this device. Unlock it with your passkey to continue.",
+    "wrong_passphrase": "That family passphrase isn't right. Check it with your partner and try again.",
+    "unlock_locked": "Too many wrong passphrases. For your family's safety, please wait 15 minutes and try again.",
+    "passphrase_too_weak": "Choose a family passphrase of at least 12 characters that isn't one character repeated."
   },
   "signIn": {
     "title": "Sign in to Couples Budget",
-    "intro": "Plan your household budget together. We'll email you a link to sign in, no password needed.",
+    "intro": "Plan your household budget together. Sign in with your passkey: no password needed.",
     "emailLabel": "Email address",
     "submit": "Email me a sign-in link",
     "error": "We couldn't send the sign-in link. Check the email address and try again.",
-    "invalidEmail": "Enter a valid email address."
+    "invalidEmail": "Enter a valid email address.",
+    "signedOut": "You've signed out. Your family's budget is locked on this device."
   },
   "checkEmail": {
     "title": "Check your email",
@@ -71,10 +76,12 @@
     "familyNamePlaceholder": "For example, Rivera family",
     "currency": "Currency",
     "year": "Budget year",
-    "submit": "Create family"
+    "submit": "Create family",
+    "passphraseTitle": "Protect your family budget",
+    "passphraseIntro": "Choose a passphrase for your family. Share it with your partner when they join; you'll also need it on a new device that doesn't have your passkey yet. It can't be changed, and nobody can recover it for you, so keep it somewhere safe.",
+    "passkeyHint": "When you continue, your device asks for your passkey to protect the family budget."
   },
   "invite": {
-    "title": "Join {family}",
     "body": "{inviter} invited you to plan your household budget together.",
     "forEmail": "This invite is for {email}.",
     "signInToAccept": "Sign in to accept",
@@ -83,7 +90,10 @@
     "signedInAs": "You're signed in as {email}.",
     "useOtherAccount": "Sign out and use another email",
     "toDashboard": "Go to your dashboard",
-    "notFoundTitle": "Invite not found"
+    "notFoundTitle": "Invite not found",
+    "passphraseIntro": "Ask {inviter} for the family passphrase. You only type it once, to join. After that, your passkey unlocks the budget.",
+    "passkeyHint": "When you continue, your device asks for your passkey.",
+    "titleByInviter": "Join {inviter}'s family"
   },
   "dashboard": {
     "title": "Your {year} family budget",
@@ -294,11 +304,11 @@
     "toBoard": "Plan expenses on the board"
   },
   "stepNav": {
-    "label": "Budget steps",
     "1": "1 · Commit",
     "2": "2 · Plan on board",
     "3": "3 · Joint review",
     "4": "4 · Final budget",
+    "label": "Budget steps",
     "current": "current step"
   },
   "commit": {
@@ -860,6 +870,155 @@
       "rollover": "Roll-over",
       "rolloverOn": "On",
       "rolloverOff": "Off"
+    }
+  },
+  "passkeys": {
+    "setup": {
+      "title": "Create your passkey",
+      "addTitle": "Add a passkey on this device",
+      "intro": "From now on you'll sign in with a passkey: Face ID, a fingerprint or your device PIN, with no password to remember. Your passkey also unlocks your family budget, which we keep encrypted so that only you and your partner can read it.",
+      "create": "Create passkey",
+      "working": "Waiting for your device…",
+      "signedInAs": "Signed in as {email}.",
+      "skip": "This device already has my passkey"
+    },
+    "signIn": {
+      "button": "Sign in with passkey",
+      "working": "Waiting for your passkey…",
+      "emailTitle": "Or get a sign-in link by email",
+      "emailHint": "First time here, or on a new device without your passkey? We'll email you a link, then help you create a passkey."
+    },
+    "unsupported": {
+      "title": "This passkey can't unlock your budget",
+      "intro": "Your family budget is encrypted, and unlocking it needs a passkey feature called PRF. The device or password manager you just used doesn't offer it, so we didn't save that passkey. Nothing else changed.",
+      "choose": "Try again with one of these. Most people already have one of the first ones on their phone or computer.",
+      "groups": {
+        "built-in": "Built in and free",
+        "paid": "Paid password managers",
+        "open-source": "Open source",
+        "hardware": "Security keys"
+      },
+      "prf": {
+        "yes": "Works with Couples Budget",
+        "partial": "Works on some devices and versions",
+        "not-yet": "Doesn't work yet"
+      },
+      "visit": "Visit the {name} website",
+      "lastReviewed": "We last checked this list on {date}. Support changes quickly, so the maker's website may have newer news.",
+      "tryAgain": "Try again"
+    },
+    "providers": {
+      "apple": {
+        "name": "Apple Passwords (iCloud Keychain)",
+        "note": "On iPhone, iPad and Mac with a recent system version."
+      },
+      "google": {
+        "name": "Google Password Manager",
+        "note": "On Android and in Chrome on any computer."
+      },
+      "windows-hello": {
+        "name": "Windows Hello",
+        "note": "On recent Windows 11 versions with an up-to-date browser."
+      },
+      "1password": {
+        "name": "1Password",
+        "note": "Subscription. Works in its apps and browser extension."
+      },
+      "enpass": {
+        "name": "Enpass",
+        "note": "One-time purchase or subscription. Use the latest version."
+      },
+      "yubikey": {
+        "name": "YubiKey",
+        "note": "A physical key you plug in or tap. Recent models."
+      },
+      "nitrokey": {
+        "name": "Nitrokey",
+        "note": "Open-source security key. Recent models and firmware."
+      },
+      "solokeys": {
+        "name": "SoloKeys",
+        "note": "Open-source security key. Recent firmware."
+      },
+      "bitwarden": {
+        "name": "Bitwarden",
+        "note": "Open-source password manager. Support is on the way."
+      },
+      "proton-pass": {
+        "name": "Proton Pass",
+        "note": "Open-source password manager. Support is on the way."
+      },
+      "keepassxc": {
+        "name": "KeePassXC",
+        "note": "Open-source password manager. Support is on the way."
+      }
+    },
+    "settings": {
+      "title": "Your passkeys",
+      "intro": "You sign in with these. Only you see this list.",
+      "synced": "Synced passkey",
+      "deviceOnly": "Saved on one device",
+      "created": "Created {date}",
+      "lastUsed": "Last used {date}",
+      "neverUsed": "Not used to sign in yet",
+      "remove": "Remove",
+      "removeLabel": "Remove the passkey created {date}",
+      "lastOne": "This is your only passkey, so it can't be removed.",
+      "add": "Add a passkey on this device"
+    },
+    "errors": {
+      "cancelled": "The passkey request was cancelled or timed out. Try again when you're ready.",
+      "webauthn_unsupported": "This browser can't use passkeys. Try an up-to-date browser, or use the email link.",
+      "already_registered": "This device already has a passkey for your account.",
+      "prf_unsupported": "This passkey can't unlock your budget.",
+      "prf_missing": "This passkey can't unlock your budget. Use a passkey from a manager that supports it.",
+      "network": "We couldn't reach Couples Budget. Check your connection and try again.",
+      "challenge_invalid": "That request expired. Please try again.",
+      "invalid_response": "Your device sent something we didn't expect. Please try again.",
+      "verification_failed": "We couldn't verify your passkey. Please try again.",
+      "unknown_credential": "We don't recognise this passkey. Get a sign-in link by email, then create a passkey on this device.",
+      "wrong_account": "This passkey belongs to a different account. Sign out first to use it.",
+      "signed_out": "You're signed out. Please sign in again.",
+      "last_passkey": "You can't remove your only passkey: you need one to sign in.",
+      "bad_origin": "Please try again from the Couples Budget page.",
+      "unexpected": "Something went wrong. Please try again."
+    }
+  },
+  "unlock": {
+    "title": "Unlock your family budget",
+    "intro": "Your budget is encrypted. Use your passkey to unlock it on this device.",
+    "button": "Unlock with passkey",
+    "working": "Waiting for your passkey…",
+    "newDeviceTitle": "Enter your family passphrase",
+    "newDeviceIntro": "This passkey hasn't unlocked your family budget before. Enter the family passphrase once, and from then on your passkey is enough.",
+    "submit": "Unlock",
+    "submitHint": "Your device asks for your passkey once more to finish.",
+    "usePasskey": "Try my passkey instead",
+    "newPasskey": "Create a passkey on this device",
+    "lockedNotice": "Unlocking with the passphrase is paused until {time}. A passkey that has unlocked the budget before still works.",
+    "errors": {
+      "wrong_passphrase": "That passphrase isn't right.",
+      "attemptsLeft": "{count, plural, one {# try left} other {# tries left}} before unlocking with the passphrase pauses for 15 minutes.",
+      "unlock_locked": "Too many wrong passphrases. You can try again at {time}.",
+      "unlock_lockedSoon": "Too many wrong passphrases. Please wait 15 minutes, then try again.",
+      "not_member": "You're not part of a family yet."
+    },
+    "passphrase": {
+      "label": "Family passphrase",
+      "confirm": "Type the passphrase again",
+      "hint": "At least 12 characters. A few unrelated words work well.",
+      "strengthWeak": "Strength: weak. A longer phrase is safer.",
+      "strengthFair": "Strength: okay.",
+      "strengthStrong": "Strength: strong.",
+      "understood": "I understand a lost passphrase can't be recovered.",
+      "problems": {
+        "required": "Enter the family passphrase.",
+        "too_short": "Use at least 12 characters.",
+        "mismatch": "The two passphrases don't match.",
+        "one_character": "Use more than one character.",
+        "too_long": "Keep it under 1,024 characters."
+      },
+      "understoodRequired": "Tick the box to confirm you understand."
     }
   }
 }
