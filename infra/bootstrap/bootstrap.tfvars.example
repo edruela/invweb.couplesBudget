@@ -4,5 +4,8 @@ environment       = "dev"
 project_id        = "couples-budget-dev"
 region            = "us-east4"
 state_bucket      = "couples-budget-dev-tfstate"
-github_repository = "edruela/invweb.couplesBudget"
+# Numeric ids of edruela/invweb.couplesBudget, from
+#   gh api repos/edruela/invweb.couplesBudget --jq '.id, .owner.id'
+github_repository_id = "1475214559"
+github_owner_id      = "15304569"
 # billing_account = "XXXXXX-XXXXXX-XXXXXX"

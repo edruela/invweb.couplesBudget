@@ -23,9 +23,24 @@ variable "state_bucket" {
   type        = string
 }
 
-variable "github_repository" {
-  description = "Repository allowed to deploy, as owner/name."
+variable "github_repository_id" {
+  description = "Numeric id of the repository allowed to deploy: gh api repos/OWNER/NAME --jq .id"
   type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_repository_id))
+    error_message = "Use the numeric repository id, not owner/name."
+  }
+}
+
+variable "github_owner_id" {
+  description = "Numeric id of the repository's owner: gh api repos/OWNER/NAME --jq .owner.id"
+  type        = string
+
+  validation {
+    condition     = can(regex("^[0-9]+$", var.github_owner_id))
+    error_message = "Use the numeric owner id, not a login."
+  }
 }
 
 variable "billing_account" {
