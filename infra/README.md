@@ -104,8 +104,9 @@ KMS key, secrets and the Cloud Run service, applies the migrations and rolls out
 `.github/workflows/deploy.yml` runs the CI checks (`ci.yml`), then
 `deploy-environment.yml` in the GitHub environment:
 
-1. Authenticates to Google Cloud with Workload Identity Federation. Only jobs from this repository (matched by its numeric id, so a reused name can't)
-   running in the matching GitHub environment can, so dev jobs can't reach prod.
+1. Authenticates to Google Cloud with Workload Identity Federation. Only jobs from this repository
+   running in the matching GitHub environment can, so dev jobs can't reach prod. The repository is
+   matched by its numeric id, so another repository that later takes over its name can't deploy.
 2. `terraform apply` on `infra/app`.
 3. Builds the `Dockerfile` and pushes `…/app:<commit sha>` to Artifact Registry.
 4. `prisma migrate deploy` over Neon's direct (unpooled) connection. Migrations run before the new
