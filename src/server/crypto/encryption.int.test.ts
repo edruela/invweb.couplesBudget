@@ -488,4 +488,11 @@ describe("identities", () => {
     expect(used).toMatchObject({ identifier: email.toLowerCase(), token });
     expect(await adapter.useVerificationToken!({ identifier: email, token })).toBeNull();
   });
+
+  it("deletes a session that is already gone without failing", async () => {
+    // A browser can keep a cookie for a session the database no longer has (after a reseed,
+    // say). Signing in by email then deletes that session first, and must not throw.
+    const missing = randomBytes(16).toString("hex");
+    await expect(adapter.deleteSession!(missing)).resolves.toBeNull();
+  });
 });

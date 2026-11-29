@@ -115,6 +115,13 @@ export function encryptedPrismaAdapter(db: PrismaClient): Adapter {
       return { session: session satisfies AdapterSession, user: await toAdapterUser(user) };
     },
 
+    async deleteSession(sessionToken) {
+      // A stale cookie can name a session that's already gone. Auth.js deletes it when someone
+      // signs in by email, so a missing row must not fail the sign-in.
+      await db.session.deleteMany({ where: { sessionToken } });
+      return null;
+    },
+
     async createVerificationToken({ identifier, token, expires }) {
       const ids = await identity();
       await db.verificationToken.create({
