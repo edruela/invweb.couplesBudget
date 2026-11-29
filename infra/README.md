@@ -1,0 +1,152 @@
+# Deployment: Google Cloud Run + Neon
+
+Two environments, each with its own GCP project, Neon project, KMS key and secrets:
+
+| Environment | Deployed when                                                          | GitHub environment |
+| ----------- | ---------------------------------------------------------------------- | ------------------ |
+| **dev**     | every push to `main` (trunk), after CI passes                          | `dev`              |
+| **prod**    | a GitHub release is **published** (not a pre-release), after CI passes | `prod`             |
+
+```
+GitHub Actions (OIDC, no keys) ──► Terraform (infra/app) ──► build image ──► prisma migrate deploy ──► gcloud run deploy
+
+Users ──HTTPS──► Cloud Run (scales to 0) ──TLS──► Neon Postgres (Free, scales to 0)
+                      │
+                      └──► Cloud KMS (wraps family keys)   └──► SMTP provider (magic links)
+```
+
+Expected cost per environment: about **$0.06/month** (the KMS key version) while Cloud Run stays in
+its free tier and Neon in its Free plan (100 CU-hours a month at 0.25 CU, about 13 awake hours a
+day). When Neon's CU-hours run out it suspends the database until the next month: watch usage in
+the Neon console, and upgrade to Launch if you get close.
+
+## Layout
+
+| Folder            | Applied by                                                    | What it manages                                                                                                                           |
+| ----------------- | ------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `infra/bootstrap` | a project owner, **once per environment**, from a workstation | APIs, Artifact Registry, the GitHub Actions and runtime service accounts and their roles, Workload Identity Federation, budget alert      |
+| `infra/app`       | **GitHub Actions** on every deploy                            | Neon project, KMS key ring and key, the runtime account's permissions, Secret Manager secrets, Cloud Run service, optional domain mapping |
+
+Every setting for `infra/app` comes from the GitHub environment's variables and secrets (below).
+Terraform state lives in a private, versioned GCS bucket per environment. It contains secrets (the
+database password and `AUTH_SECRET`), so only project owners and that environment's CI account
+can read it.
+
+## One-time setup (repeat for `dev` and `prod`)
+
+You need `gcloud` and `terraform` (≥ 1.6), and to be Owner of the GCP project.
+
+1. **GCP project**: create one per environment (for example `couples-budget-dev`,
+   `couples-budget-prod`) and link a billing account.
+
+2. **State bucket** (versioned, no public access):
+
+   ```sh
+   ENV=dev PROJECT=couples-budget-dev REGION=us-east4
+   gcloud storage buckets create gs://$PROJECT-tfstate --project $PROJECT --location $REGION \
+     --uniform-bucket-level-access --public-access-prevention
+   gcloud storage buckets update gs://$PROJECT-tfstate --versioning
+   ```
+
+3. **Bootstrap**:
+
+   ```sh
+   gcloud auth application-default login
+   cd infra/bootstrap
+   cp bootstrap.tfvars.example $ENV.tfvars      # edit: project, bucket, repository ids, billing account
+   terraform init -reconfigure -backend-config="bucket=$PROJECT-tfstate" -backend-config="prefix=bootstrap"
+   terraform apply -var-file=$ENV.tfvars
+   ```
+
+   The outputs are the GitHub variables for step 6. The budget alert (optional) needs the
+   _Billing Account Costs Manager_ role on the billing account.
+
+4. **Neon**: create an account and an API key (Account settings → API keys). If the key can see
+   more than one organization, note the organization id (`org-…`).
+
+5. **Email**: pick any SMTP provider with a free tier (or Amazon SES SMTP) and build an SMTP URL,
+   for example `smtps://USER:PASSWORD@smtp.example.com:465`. Cloud Run blocks only port 25.
+
+6. **GitHub environments**: in the repository, Settings → Environments, create `dev` and `prod`.
+   - `dev`: Deployment branches and tags → _Selected_: branch `main`.
+   - `prod`: Deployment branches and tags → _Selected_: tag `v*`; add _Required reviewers_.
+
+   Then add, per environment:
+
+   **Variables**
+
+   | Name                             | Value                                                   | Required |
+   | -------------------------------- | ------------------------------------------------------- | -------- |
+   | `GCP_PROJECT_ID`                 | bootstrap output                                        | yes      |
+   | `GCP_REGION`                     | bootstrap output (default `us-east4`)                   | no       |
+   | `GCP_WORKLOAD_IDENTITY_PROVIDER` | bootstrap output                                        | yes      |
+   | `GCP_SERVICE_ACCOUNT`            | bootstrap output                                        | yes      |
+   | `TF_STATE_BUCKET`                | bootstrap output                                        | yes      |
+   | `EMAIL_FROM`                     | e.g. `Couples Budget <no-reply@your-domain>`            | yes      |
+   | `NEON_REGION`                    | default `aws-us-east-1` (next to `us-east4`)            | no       |
+   | `NEON_ORG_ID`                    | `org-…` if your API key sees several organizations      | no       |
+   | `NEON_MAX_CU`                    | default `0.25` (stays inside the Free plan)             | no       |
+   | `CLOUD_RUN_MAX_INSTANCES`        | default `2`                                             | no       |
+   | `CUSTOM_DOMAIN`                  | e.g. `budget.example.com`; empty uses the `run.app` URL | no       |
+
+   **Secrets**
+
+   | Name           | Value                |
+   | -------------- | -------------------- |
+   | `NEON_API_KEY` | from step 4          |
+   | `EMAIL_SERVER` | SMTP URL from step 5 |
+
+The first deploy (push to `main` for dev, publish a release for prod) creates the Neon project,
+KMS key, secrets and the Cloud Run service, applies the migrations and rolls out the image.
+
+## What a deploy does
+
+`.github/workflows/deploy.yml` runs the CI checks (`ci.yml`), then
+`deploy-environment.yml` in the GitHub environment:
+
+1. Authenticates to Google Cloud with Workload Identity Federation. Only jobs from this repository
+   running in the matching GitHub environment can, so dev jobs can't reach prod. The repository is
+   matched by its numeric id, so another repository that later takes over its name can't deploy.
+2. `terraform apply` on `infra/app`.
+3. Builds the `Dockerfile` and pushes `…/app:<commit sha>` to Artifact Registry.
+4. `prisma migrate deploy` over Neon's direct (unpooled) connection. Migrations run before the new
+   revision starts, so keep them backward compatible with the running version.
+5. `gcloud run deploy` with the new image. Terraform ignores the image after the first revision.
+
+Pushes to `main` that only fail CI deploy nothing. Two deploys to the same environment queue
+instead of overlapping.
+
+## Custom domain
+
+Passkeys are bound to the host name (`AUTH_URL`). Pick the final domain **before real users
+register**: changing it later means everyone signs in with the family passphrase again and creates
+new passkeys.
+
+1. Verify the domain in Google Search Console and add the environment's CI service account
+   (`GCP_SERVICE_ACCOUNT`) as a verified owner.
+2. Set `CUSTOM_DOMAIN` and deploy.
+3. Create the DNS records shown by `terraform output domain_dns_records` (run in `infra/app`
+   with the same backend config). Google issues the certificate once DNS resolves.
+
+## Security notes
+
+- **No long-lived credentials**: GitHub uses OIDC; the app runs as `couples-budget-run`, which can
+  only encrypt/decrypt with its KMS key and read its three secrets.
+- **The KMS key is irreplaceable**: without it no row or backup can be decrypted. Terraform has
+  `prevent_destroy` on it and on the Neon project, and destroyed key versions stay recoverable
+  for 30 days. Never remove those guards.
+- The CI account can manage the app's resources but has no project IAM or service account admin
+  role, so it can't grant itself more access. It can act as the runtime account only.
+- Neon is reached over the internet with TLS (`sslmode=require`) and a generated password. Family
+  data is encrypted before it reaches the database (`docs/encryption.md`), so the database alone
+  reveals nothing readable.
+- The app sends HSTS, `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy
+  (`next.config.ts`).
+
+## Open items
+
+- The app and migrations share Neon's owner role. A separate least-privilege role for the app
+  needs SQL grants after each migration.
+- Neon Free keeps 6 hours of point-in-time history. For longer recovery, add a scheduled
+  `pg_dump` to storage you control.
+- No Content-Security-Policy yet; it needs nonces for Next.js inline scripts.

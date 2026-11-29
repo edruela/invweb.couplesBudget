@@ -1,0 +1,11 @@
+# Copy to dev.tfvars / prod.tfvars (git-ignored). Used only for the one-time bootstrap;
+# everything the app needs lives in the GitHub environment's variables and secrets.
+environment       = "dev"
+project_id        = "couples-budget-dev"
+region            = "us-east4"
+state_bucket      = "couples-budget-dev-tfstate"
+# Numeric ids of edruela/invweb.couplesBudget, from
+#   gh api repos/edruela/invweb.couplesBudget --jq '.id, .owner.id'
+github_repository_id = "1475214559"
+github_owner_id      = "15304569"
+# billing_account = "XXXXXX-XXXXXX-XXXXXX"
