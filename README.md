@@ -7,6 +7,9 @@ sit down together, settle the differences, and both approve one family budget.
 
 ## What it does
 
+Visitors who aren't signed in land on a public page at `/` that explains the four steps, plays
+the walkthrough and links to sign-in; signed-in partners go to their dashboard, or to onboarding until they belong to a family.
+
 Money is split into two buckets: **regular expenses**, paid every month, and **special projects**,
 paid once a year. The year follows four steps.
 
@@ -88,18 +91,18 @@ providers (Google Cloud KMS, AWS KMS) are described in [docs/key-providers.md](d
 
 ### Commands
 
-| Command                                   | What it does                                                                   |
-| ----------------------------------------- | ------------------------------------------------------------------------------ |
-| `npm run dev`                             | Start the app on http://localhost:3000                                         |
-| `npm run db:up` / `npm run db:down`       | Start or stop Postgres in Docker                                               |
-| `npm run db:migrate`                      | Run the Prisma migrations (`npm run db:deploy` applies them without prompting) |
-| `npm run db:seed`                         | Seed the demo family                                                           |
-| `npm run lint` / `npm run typecheck`      | ESLint and TypeScript                                                          |
-| `npm run format` / `npm run format:check` | Prettier                                                                       |
-| `npm test`                                | Unit tests (`*.test.ts`) and database tests (`*.int.test.ts`; needs `db:up`)   |
-| `npm run test:e2e`                        | Playwright end-to-end tests, desktop and mobile                                |
-| `npm run docs:screenshots`                | Regenerate the screenshots and walkthrough in this README (needs `db:up`)      |
-| `scripts/set-database-url.sh [dev\|prod]` | Store a Neon connection string as a deploy environment's `DATABASE_URL` secret |
+| Command                                   | What it does                                                                                                                               |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`                             | Start the app on http://localhost:3000                                                                                                     |
+| `npm run db:up` / `npm run db:down`       | Start or stop Postgres in Docker                                                                                                           |
+| `npm run db:migrate`                      | Run the Prisma migrations (`npm run db:deploy` applies them without prompting)                                                             |
+| `npm run db:seed`                         | Seed the demo family                                                                                                                       |
+| `npm run lint` / `npm run typecheck`      | ESLint and TypeScript                                                                                                                      |
+| `npm run format` / `npm run format:check` | Prettier                                                                                                                                   |
+| `npm test`                                | Unit tests (`*.test.ts`) and database tests (`*.int.test.ts`; needs `db:up`)                                                               |
+| `npm run test:e2e`                        | Playwright end-to-end tests, desktop and mobile                                                                                            |
+| `npm run docs:screenshots`                | Regenerate the screenshots and walkthrough in this README and copy the ones the landing page uses to `src/assets/landing/` (needs `db:up`) |
+| `scripts/set-database-url.sh [dev\|prod]` | Store a Neon connection string as a deploy environment's `DATABASE_URL` secret                                                             |
 
 Every pull request runs lint, format, typecheck, the unit and database tests, a production build
 and the end-to-end tests.
@@ -126,18 +129,20 @@ passkeys with the PRF extension, Tailwind CSS, dnd-kit, next-intl, Zod, Vitest a
 
 ## Project layout
 
-| Path                | What's there                                                                    |
-| ------------------- | ------------------------------------------------------------------------------- |
-| `src/app/`          | Pages and API routes (Next.js App Router)                                       |
-| `src/domain/`       | Pure domain logic with unit tests: totals, roll-over, CSV validation, the board |
-| `src/server/`       | Server services: data access, sessions, passkeys, encryption                    |
-| `src/components/`   | Shared UI components                                                            |
-| `messages/en.json`  | Every UI string, by screen                                                      |
-| `prisma/`           | Schema, migrations and the demo seed                                            |
-| `e2e/`              | Playwright end-to-end tests                                                     |
-| `infra/`            | Terraform and the deployment guide                                              |
-| `docs/`             | Requirements, build plan, encryption and key providers, README screenshots      |
-| `design-reference/` | Clickable mock screens the UI is built from                                     |
+| Path                | What's there                                                                             |
+| ------------------- | ---------------------------------------------------------------------------------------- |
+| `src/app/`          | Pages and API routes (Next.js App Router)                                                |
+| `src/domain/`       | Pure domain logic with unit tests: totals, roll-over, CSV validation, the board          |
+| `src/server/`       | Server services: data access, sessions, passkeys, encryption                             |
+| `src/components/`   | Shared UI components                                                                     |
+| `src/assets/`       | Images bundled into the app (the landing page's screenshots, copied from `docs/images/`) |
+| `src/config/`       | Static settings, such as the project's source, license and sponsor links                 |
+| `messages/en.json`  | Every UI string, by screen                                                               |
+| `prisma/`           | Schema, migrations and the demo seed                                                     |
+| `e2e/`              | Playwright end-to-end tests                                                              |
+| `infra/`            | Terraform and the deployment guide                                                       |
+| `docs/`             | Requirements, build plan, encryption and key providers, README screenshots               |
+| `design-reference/` | Clickable mock screens the UI is built from                                              |
 
 ## Documentation
 
@@ -164,3 +169,8 @@ code to its users. The hosted service adds premium features from a separate prop
 see [docs/open-core.md](docs/open-core.md). Contributions are welcome under the [CLA](CLA.md);
 see [CONTRIBUTING.md](CONTRIBUTING.md). Report security issues privately as described in
 [SECURITY.md](SECURITY.md).
+
+## Support the project
+
+If Couples Budget helps you, you can support its development through
+[GitHub Sponsors](https://github.com/sponsors/edruela).
