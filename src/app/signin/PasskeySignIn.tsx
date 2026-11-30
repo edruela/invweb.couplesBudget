@@ -36,7 +36,7 @@ export function PasskeySignIn({ next, autofill = true }: { next: string; autofil
       return true;
     }
     if (result.error === "prf_missing") {
-      router.push("/passkeys/unsupported");
+      router.push("/passkeys/unsupported?when=use");
       return true;
     }
     if (!quiet) setState({ status: "error", error: result.error });

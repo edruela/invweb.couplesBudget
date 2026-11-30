@@ -17,8 +17,17 @@ const PRF_STYLE: Record<PasskeyProvider["prf"], string> = {
   "not-yet": "border-line text-muted",
 };
 
-/** A device or manager without the PRF extension: explain, and recommend ones that work. */
-export default async function PasskeyUnsupportedPage() {
+/**
+ * A device or manager without the PRF extension: explain, and recommend ones that work.
+ * `?when=use` comes from signing in or unlocking with an existing passkey (nothing was saved or
+ * removed); without it the person was creating a passkey, which wasn't saved.
+ */
+export default async function PasskeyUnsupportedPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ when?: string | string[] }>;
+}) {
+  const using = (await searchParams).when === "use";
   const t = await getTranslations("passkeys.unsupported");
   const tp = await getTranslations("passkeys.providers");
   const format = await getFormatter();
@@ -32,7 +41,7 @@ export default async function PasskeyUnsupportedPage() {
       <Logo />
       <div>
         <h1 className="text-2xl font-bold">{t("title")}</h1>
-        <p className="mt-2 text-muted">{t("intro")}</p>
+        <p className="mt-2 text-muted">{t(using ? "introUse" : "intro")}</p>
         <p className="mt-2 text-muted">{t("choose")}</p>
       </div>
 
@@ -73,7 +82,7 @@ export default async function PasskeyUnsupportedPage() {
 
       <p className="text-sm text-muted">{t("lastReviewed", { date: reviewed })}</p>
       <Link
-        href={signedIn ? "/passkeys/setup" : "/signin"}
+        href={!signedIn ? "/signin" : using ? "/unlock" : "/passkeys/setup"}
         className={`${buttonClass.primary} self-start`}
       >
         {t("tryAgain")}

@@ -59,7 +59,7 @@ function PasskeyUnlock(props: { next: string; onNeedsPassphrase: (credentialId: 
     const result = await signInWithPasskey({ next: props.next });
     if (!result.ok) {
       setBusy(false);
-      if (result.error === "prf_missing") router.push("/passkeys/unsupported");
+      if (result.error === "prf_missing") router.push("/passkeys/unsupported?when=use");
       else setState({ status: "error", error: result.error });
       return;
     }

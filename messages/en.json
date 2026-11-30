@@ -891,6 +891,7 @@
     "unsupported": {
       "title": "This passkey can't unlock your budget",
       "intro": "Your family budget is encrypted, and unlocking it needs a passkey feature called PRF. The device or password manager you just used doesn't offer it, so we didn't save that passkey. Nothing else changed.",
+      "introUse": "Your family budget is encrypted, and unlocking it needs a passkey feature called PRF. The device or password manager you just used didn't provide it, so we couldn't unlock your budget. Your passkey and your budget haven't changed.",
       "choose": "Try again with one of these. Most people already have one of the first ones on their phone or computer.",
       "groups": {
         "built-in": "Built in and free",
