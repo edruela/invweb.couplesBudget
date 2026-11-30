@@ -167,7 +167,10 @@ never stored or logged.
 - **New device without that passkey**: magic link → create a passkey on this device → enter the
   passphrase once → passkey wrap for the new credential.
 - **Device without PRF**: `/passkeys/unsupported` explains and recommends managers that work
-  (list in `src/config/passkey-providers.ts`, easy to update).
+  (list in `src/config/passkey-providers.ts`, easy to update). Sign-in and unlock open it as
+  `/passkeys/unsupported?when=use`, which says nothing was saved or changed, and its "try again"
+  link goes to `/unlock` for a signed-in user (`/passkeys/setup` after creating a passkey,
+  `/signin` when signed out).
 
 ## Passkey implementation notes
 
@@ -181,7 +184,10 @@ sign-out actions).
   a PRF result. Otherwise nothing is stored and the browser goes to `/passkeys/unsupported`.
 - The PRF input travels as base64url in the options and is turned into bytes by the client;
   the PRF output comes back as base64url next to the assertion and is stripped from it before
-  verification. It is never stored or logged.
+  verification. It is never stored or logged. The client accepts the output as an ArrayBuffer
+  (also from another realm), a typed array or DataView, a plain array of byte numbers (some
+  password-manager extensions return this) or an already base64url string; an empty output
+  counts as missing PRF (`prf_missing`).
 - A magic link always lands on `/passkeys/setup?device=1` ("create a passkey on this device"),
   with a "this device already has my passkey" link when the account has one.
 - Passkey sign-in creates the Auth.js database session itself (same cookie name and attributes
