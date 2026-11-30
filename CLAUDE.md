@@ -29,6 +29,8 @@ Keep these working and listed here as you add them:
 - `npm run lint`, `npm run typecheck`, `npm test` (unit `*.test.ts` and database `*.int.test.ts`; needs `npm run db:up`), `npm run test:e2e`
 - `npm run db:down` – stop Postgres; `npm run db:deploy` – apply migrations without prompting (CI)
 - `npm run format` / `npm run format:check` – Prettier
+- `npm run docs:screenshots` – regenerate the README screenshots and walkthrough GIF (production build + Playwright; needs `npm run db:up`)
+- `scripts/set-database-url.sh [dev|prod]` – store a Neon connection string as a deploy environment's `DATABASE_URL` secret
 - Deployment (Cloud Run + Neon, Terraform in `infra/`): pushes to `main` deploy to dev, published releases to prod. See `infra/README.md`.
 
 Node 24 (see `.nvmrc`; run `nvm use`). Copy `.env.example` to `.env` first. In development the magic sign-in link is printed in the `npm run dev` terminal.
@@ -97,3 +99,4 @@ Node 24 (see `.nvmrc`; run `nvm use`). Copy `.env.example` to `.env` first. In d
 - Build one milestone from `docs/build-plan.md` at a time. At the end of each one, run lint, typecheck and tests, then stop and summarize what changed and anything left open.
 - Put domain logic (totals, roll-over, CSV validation, permissions) in pure functions under `src/domain/` with unit tests. Keep it out of components.
 - If the requirements are unclear or contradict each other, ask before guessing.
+- Keep the docs true to the code. After any implementation, run the `docs-keeper` agent (it follows `.claude/skills/update-docs/SKILL.md`); the Stop hook `.claude/hooks/docs-sync.sh` asks for it when code changed since the last docs review.
