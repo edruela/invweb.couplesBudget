@@ -1,0 +1,19 @@
+{
+  "enabledPlugins": {
+    "website-design@anthropic-plugin-directory": true
+  },
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.claude/hooks/docs-sync.sh",
+            "timeout": 30,
+            "statusMessage": "Checking the docs are up to date"
+          }
+        ]
+      }
+    ]
+  }
+}
