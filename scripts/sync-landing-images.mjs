@@ -12,6 +12,7 @@ const FILES = [
   "04-commitment.png",
   "05-board.png",
   "07-review.png",
+  "08-final.png",
 ];
 
 const missing = FILES.filter((f) => !existsSync(path.join(FROM, f)));

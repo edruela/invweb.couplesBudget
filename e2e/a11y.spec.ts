@@ -91,6 +91,10 @@ test("every screen passes axe", async ({ browser, page }) => {
   test.setTimeout(180_000);
 
   // Signed out.
+  await page.goto("/");
+  await expectAccessible(page, "landing");
+  await page.getByRole("button", { name: "Play the walkthrough" }).click();
+  await expectAccessible(page, "landing (walkthrough playing)");
   await page.goto("/passkeys/unsupported");
   await expectAccessible(page, "passkeys unsupported");
   await page.goto("/signin");

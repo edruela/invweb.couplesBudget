@@ -2,7 +2,7 @@ import { expect, test } from "@playwright/test";
 import { createPasskey, signInAs, uniqueEmail } from "./helpers";
 
 test("an anonymous visitor is sent to the sign-in page", async ({ page }) => {
-  for (const path of ["/", "/dashboard", "/settings", "/onboarding"]) {
+  for (const path of ["/dashboard", "/settings", "/onboarding"]) {
     await page.goto(path);
     await expect(page).toHaveURL(/\/signin(\?|$)/);
   }
