@@ -38,12 +38,16 @@ changed_files() {
   } | sort -u
 }
 
+# The changed files and their current contents. It doesn't depend on whether a change is
+# committed, staged or untracked, so committing after a review keeps the review valid.
 fingerprint() {
-  {
-    git diff "$base" -- "${code_paths[@]}"
-    git ls-files --others --exclude-standard -z -- "${code_paths[@]}" |
-      xargs -0 -r sha256sum
-  } | sha256sum | cut -d' ' -f1
+  changed_files | while IFS= read -r f; do
+    if [[ -f "$f" ]]; then
+      printf '%s %s\n' "$(sha256sum <"$f" | cut -d' ' -f1)" "$f"
+    else
+      printf 'deleted %s\n' "$f"
+    fi
+  done | sha256sum | cut -d' ' -f1
 }
 
 case "${1:-}" in
