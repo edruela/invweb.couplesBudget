@@ -31,7 +31,7 @@ variable "max_instances" {
 }
 
 variable "custom_domain" {
-  description = "Optional custom domain. Passkeys are bound to the host name: choose it before real users register. Empty uses the run.app URL."
+  description = "Optional custom domain, used for AUTH_URL; its Cloud Run domain mapping is created by hand (infra/README.md). Passkeys are bound to the host name: choose it before real users register. Empty uses the run.app URL."
   type        = string
   default     = ""
 }

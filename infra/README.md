@@ -139,11 +139,27 @@ Passkeys are bound to the host name (`AUTH_URL`). Pick the final domain **before
 register**: changing it later means everyone signs in with the family passphrase again and creates
 new passkeys.
 
-1. Verify the domain in Google Search Console and add the environment's CI service account
-   (`GCP_SERVICE_ACCOUNT`) as a verified owner.
-2. Set `CUSTOM_DOMAIN` and deploy.
-3. Create the DNS records shown by `terraform output domain_dns_records` (run in `infra/app`
-   with the same backend config). Google issues the certificate once DNS resolves.
+Cloud Run only lets a verified owner of the domain create a domain mapping. So that the CI
+accounts never need to own the domain in Search Console, you create the mapping once per
+environment, as yourself; Terraform only uses `CUSTOM_DOMAIN` for the app's URL (`AUTH_URL`).
+
+1. Make sure your own Google account is a verified owner of the domain (or its parent) in
+   Google Search Console: `gcloud domains list-user-verified`.
+2. Set `CUSTOM_DOMAIN` (for example `couplesbudget.invweb.net`) and deploy once, so the service
+   exists.
+3. Create the mapping:
+
+   ```sh
+   gcloud beta run domain-mappings create --service couples-budget \
+     --domain "$CUSTOM_DOMAIN" --region "$GCP_REGION" --project "$GCP_PROJECT_ID"
+   ```
+
+4. Point the name at Google with the DNS records the command prints (for a subdomain, a
+   `CNAME` to `ghs.googlehosted.com.`). Google issues the certificate once DNS resolves; check
+   with `gcloud beta run domain-mappings describe --domain "$CUSTOM_DOMAIN" --region "$GCP_REGION"
+--project "$GCP_PROJECT_ID"`.
+
+Later deploys keep the mapping: it follows the service, not a revision.
 
 ## Security notes
 

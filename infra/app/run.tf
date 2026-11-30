@@ -106,18 +106,6 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
   member   = "allUsers"
 }
 
-# Optional custom domain. The domain must first be verified for the account running Terraform
-# (Google Search Console); then create the DNS records from the `domain_dns_records` output.
-resource "google_cloud_run_domain_mapping" "app" {
-  count    = var.custom_domain != "" ? 1 : 0
-  name     = var.custom_domain
-  location = var.region
-
-  metadata {
-    namespace = var.project_id
-  }
-
-  spec {
-    route_name = google_cloud_run_v2_service.app.name
-  }
-}
+# The custom domain's mapping is created once by hand (infra/README.md, "Custom domain"), not
+# here: Cloud Run only lets a verified owner of the domain create one, and the CI account
+# shouldn't own the domain in Search Console. Terraform only uses CUSTOM_DOMAIN for AUTH_URL.
