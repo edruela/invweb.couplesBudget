@@ -60,10 +60,12 @@ export async function finishRegistration(response: unknown): Promise<StoredPassk
 
 export async function beginAuthentication(input: {
   credentialId?: string;
+  /** The sign-in page's autofill (conditional) request: its own challenge cookie. */
+  autofill?: boolean;
 }): Promise<PublicKeyCredentialRequestOptionsJSON> {
   const user = await getSessionUser();
   const issued = await issueChallenge({ purpose: "authentication", userId: user?.id ?? null });
-  await setChallengeCookie(issued.token);
+  await setChallengeCookie(issued.token, { autofill: input.autofill === true });
   return authenticationOptions({
     rp: relyingParty(),
     challenge: issued.challenge,
@@ -78,9 +80,9 @@ export async function assertSignedInUser(response: unknown): Promise<VerifiedAss
   return verifyFor(user.id, response);
 }
 
-async function verifyFor(userId: string | null, response: unknown) {
+async function verifyFor(userId: string | null, response: unknown, autofill = false) {
   const expectedChallenge = await consumeChallenge({
-    token: await takeChallengeCookie(),
+    token: await takeChallengeCookie({ autofill }),
     purpose: "authentication",
     userId,
   });
@@ -122,9 +124,11 @@ export type PasskeySignInResult =
 export async function passkeySignIn(input: {
   response: unknown;
   next: unknown;
+  /** The assertion came from the autofill request (see beginAuthentication). */
+  autofill?: boolean;
 }): Promise<PasskeySignInResult> {
   const signedIn = await getSessionUser();
-  const assertion = await verifyFor(signedIn?.id ?? null, input.response);
+  const assertion = await verifyFor(signedIn?.id ?? null, input.response, input.autofill === true);
 
   let sessionToken: string;
   if (signedIn) {

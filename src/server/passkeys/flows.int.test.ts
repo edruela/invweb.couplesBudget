@@ -27,7 +27,8 @@ vi.mock("./data-layer", () => ({
 process.env.AUTH_URL = "http://localhost:3121";
 const ORIGIN = "http://localhost:3121";
 
-const { prfInput, CHALLENGE_COOKIE, UNLOCK_COOKIE, SESSION_MAX_AGE_MS } = await import("./config");
+const { prfInput, CHALLENGE_COOKIE, AUTOFILL_CHALLENGE_COOKIE, UNLOCK_COOKIE, SESSION_MAX_AGE_MS } =
+  await import("./config");
 const dataLayer = await import("./data-layer");
 const flows = await import("./flows");
 const { PasskeyError } = await import("./errors");
@@ -100,6 +101,36 @@ describe("passkey registration flow", () => {
 });
 
 describe("sign in with passkey", () => {
+  it("keeps the autofill and the button's challenges apart when both are pending", async () => {
+    // The sign-in page asks for autofill options on load; tapping the button asks again before
+    // the autofill request is done. Neither may overwrite the other's challenge.
+    const user = await newUser();
+    const auth = await registered(user);
+    h.user = null;
+    h.cookies = createFakeCookies();
+    vi.mocked(dataLayer.unlockWithPasskey).mockResolvedValue({
+      familyId: "fam-1",
+      familyKey: new Uint8Array(32) as never,
+    });
+
+    const button = await flows.beginAuthentication({});
+    const autofill = await flows.beginAuthentication({ autofill: true });
+    expect(h.cookies.store.has(CHALLENGE_COOKIE)).toBe(true);
+    expect(h.cookies.store.has(AUTOFILL_CHALLENGE_COOKIE)).toBe(true);
+
+    const result = await flows.passkeySignIn({
+      response: auth.assert(button.challenge, prfInput()),
+      next: "/",
+    });
+    expect(result).toEqual({ status: "unlocked", redirect: "/dashboard" });
+    // The autofill challenge is untouched, and still only good for an autofill assertion.
+    expect(h.cookies.store.has(CHALLENGE_COOKIE)).toBe(false);
+    expect(h.cookies.store.has(AUTOFILL_CHALLENGE_COOKIE)).toBe(true);
+    await expect(
+      flows.passkeySignIn({ response: auth.assert(autofill.challenge, prfInput()), next: "/" }),
+    ).rejects.toEqual(new PasskeyError("challenge_invalid"));
+  });
+
   it("creates an Auth.js session and unlocks it (cb_unlock with the session's expiry)", async () => {
     const user = await newUser();
     const auth = await registered(user);

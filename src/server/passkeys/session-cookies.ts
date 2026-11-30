@@ -7,6 +7,7 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import {
+  AUTOFILL_CHALLENGE_COOKIE,
   CHALLENGE_COOKIE,
   challengeCookieOptions,
   relyingParty,
@@ -74,14 +75,24 @@ export async function clearUnlockCookie(): Promise<void> {
   (await cookies()).delete(UNLOCK_COOKIE);
 }
 
-export async function setChallengeCookie(token: string): Promise<void> {
-  (await cookies()).set(CHALLENGE_COOKIE, token, challengeCookieOptions(relyingParty().secure));
+/** The sign-in page's autofill request keeps its challenge in a cookie of its own. */
+function challengeCookieName(autofill: boolean) {
+  return autofill ? AUTOFILL_CHALLENGE_COOKIE : CHALLENGE_COOKIE;
+}
+
+export async function setChallengeCookie(token: string, { autofill = false } = {}): Promise<void> {
+  (await cookies()).set(
+    challengeCookieName(autofill),
+    token,
+    challengeCookieOptions(relyingParty().secure),
+  );
 }
 
 /** Reads and clears the challenge cookie: a challenge is only ever tried once. */
-export async function takeChallengeCookie(): Promise<string | undefined> {
+export async function takeChallengeCookie({ autofill = false } = {}): Promise<string | undefined> {
   const jar = await cookies();
-  const token = jar.get(CHALLENGE_COOKIE)?.value;
-  if (token) jar.delete(CHALLENGE_COOKIE);
+  const name = challengeCookieName(autofill);
+  const token = jar.get(name)?.value;
+  if (token) jar.delete(name);
   return token;
 }

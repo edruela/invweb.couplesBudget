@@ -20,8 +20,3 @@ output "database_url_direct" {
   value     = local.database_url_direct
   sensitive = true
 }
-
-output "domain_dns_records" {
-  description = "DNS records to create for the custom domain."
-  value       = var.custom_domain != "" ? google_cloud_run_domain_mapping.app[0].status[0].resource_records : []
-}

@@ -111,27 +111,35 @@ export async function createPasskey(): Promise<Outcome<null>> {
   return verified.ok ? { ok: true, value: null } : verified;
 }
 
+const CANCELLED: Outcome<never> = { ok: false, error: "cancelled" };
+
 /**
  * Runs a passkey assertion with PRF. Signed in, the browser only offers the user's passkeys
  * (narrowed to `credentialId` when given). `conditional` waits for the autofill prompt.
+ *
+ * `signal` cancels a request that cancelPendingPasskeyRequest() can't reach yet: one still
+ * fetching its options, or one whose assertion came back after it was cancelled.
  */
 export async function getAssertion(
-  input: { credentialId?: string; conditional?: boolean } = {},
+  input: { credentialId?: string; conditional?: boolean; signal?: AbortSignal } = {},
 ): Promise<Outcome<AuthenticationResponseJSON>> {
   if (!browserSupportsWebAuthn()) return { ok: false, error: "webauthn_unsupported" };
   if (input.conditional && !(await browserSupportsWebAuthnAutofill())) {
     return { ok: false, error: "webauthn_unsupported" };
   }
+  // The autofill request keeps its challenge apart, so the button can start its own meanwhile.
   const opts = await postJson<{ options: PublicKeyCredentialRequestOptionsJSON }>(
     "/api/passkeys/authenticate/options",
-    { credentialId: input.credentialId },
+    { credentialId: input.credentialId, autofill: input.conditional === true },
   );
   if (!opts.ok) return opts;
+  if (input.signal?.aborted) return CANCELLED;
   try {
     const response = await startAuthentication({
       optionsJSON: withPrfBytes(opts.value.options),
       useBrowserAutofill: input.conditional ?? false,
     });
+    if (input.signal?.aborted) return CANCELLED;
     const encoded = encodePrfResults(response);
     const prf = (encoded.clientExtensionResults as PrfResults).prf;
     if (!prf?.results?.first) return { ok: false, error: "prf_missing" };
@@ -146,16 +154,26 @@ export type SignInResult =
   | { status: "needs_passphrase"; credentialId: string; redirect: string }
   | { status: "no_family"; redirect: string };
 
-/** Sign in, or unlock when already signed in, with one passkey tap. */
+/**
+ * Sign in, or unlock when already signed in, with one passkey tap. Once `signal` is aborted it
+ * never reaches the server: a second sign-in would replace the session's unlock key while the
+ * first one's pages are still loading.
+ */
 export async function signInWithPasskey(input: {
   next: string;
   conditional?: boolean;
+  signal?: AbortSignal;
+  /** Called once the assertion is on its way to the server: from then on it can't be cancelled. */
+  onVerify?: () => void;
 }): Promise<Outcome<SignInResult>> {
-  const assertion = await getAssertion({ conditional: input.conditional });
+  const assertion = await getAssertion({ conditional: input.conditional, signal: input.signal });
   if (!assertion.ok) return assertion;
+  if (input.signal?.aborted) return CANCELLED;
+  input.onVerify?.();
   return postJson<SignInResult>("/api/passkeys/authenticate/verify", {
     response: assertion.value,
     next: input.next,
+    autofill: input.conditional === true,
   });
 }
 

@@ -19,7 +19,7 @@ locals {
   # accounts. It may act as the runtime account only (below).
   ci_project_roles = toset([
     "roles/browser",             # read the project (number, metadata)
-    "roles/run.admin",           # service, public invoker binding, domain mapping
+    "roles/run.admin",           # service and public invoker binding
     "roles/cloudkms.admin",      # key ring, key and its IAM (not encrypt/decrypt)
     "roles/secretmanager.admin", # runtime secrets and their IAM
   ])
