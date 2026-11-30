@@ -61,16 +61,44 @@ function withPrfBytes<T extends { extensions?: unknown }>(options: T): T {
 
 type PrfResults = { prf?: { enabled?: boolean; results?: { first?: unknown } } };
 
+/**
+ * The PRF output as bytes, whatever shape the authenticator handed back. Browsers return an
+ * ArrayBuffer, but password-manager extensions that replace navigator.credentials build the
+ * result themselves: some return a plain array of numbers, a typed array, or an ArrayBuffer
+ * from another realm (where `instanceof ArrayBuffer` is false).
+ */
+function prfBytes(value: unknown): Uint8Array | null {
+  const bytes = rawPrfBytes(value);
+  return bytes && bytes.length > 0 ? bytes : null;
+}
+
+function rawPrfBytes(value: unknown): Uint8Array | null {
+  if (Object.prototype.toString.call(value) === "[object ArrayBuffer]") {
+    return new Uint8Array(value as ArrayBuffer).slice();
+  }
+  if (ArrayBuffer.isView(value)) {
+    return new Uint8Array(value.buffer, value.byteOffset, value.byteLength).slice();
+  }
+  if (
+    Array.isArray(value) &&
+    value.length > 0 &&
+    value.every((n) => Number.isInteger(n) && n >= 0 && n <= 255)
+  ) {
+    return Uint8Array.from(value as number[]);
+  }
+  return null;
+}
+
 /** Encodes the PRF output as base64url so it survives JSON. */
 function encodePrfResults<T extends { clientExtensionResults: unknown }>(response: T): T {
   const ext = (response.clientExtensionResults ?? {}) as PrfResults;
   const first = ext.prf?.results?.first;
   const prf: { enabled?: boolean; results?: { first: string } } = {};
   if (typeof ext.prf?.enabled === "boolean") prf.enabled = ext.prf.enabled;
-  if (first instanceof ArrayBuffer) prf.results = { first: bufferToBase64URLString(first) };
-  else if (ArrayBuffer.isView(first)) {
-    const view = new Uint8Array(first.buffer, first.byteOffset, first.byteLength);
-    prf.results = { first: bufferToBase64URLString(view.slice().buffer) };
+  const bytes = prfBytes(first);
+  if (bytes) prf.results = { first: bufferToBase64URLString(bytes.buffer as ArrayBuffer) };
+  else if (typeof first === "string" && /^[A-Za-z0-9_-]+$/.test(first)) {
+    prf.results = { first }; // Already base64url.
   }
   return { ...response, clientExtensionResults: ext.prf ? { prf } : {} };
 }
