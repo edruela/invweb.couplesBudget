@@ -70,8 +70,22 @@ You need `gcloud` and `terraform` (≥ 1.6), and to be Owner of the GCP project.
      migrations. Terraform doesn't create or manage the Neon project, so it isn't protected from
      deletion by Terraform: don't delete it in the console.
 
-5. **Email**: pick any SMTP provider with a free tier (or Amazon SES SMTP) and build an SMTP URL,
-   for example `smtps://USER:PASSWORD@smtp.example.com:465`. Cloud Run blocks only port 25.
+5. **Email (Amazon SES)**: magic links and invites go out through SES over SMTP. In the SES
+   console, in one region (for example `us-east-1`):
+   - **Verified identities → Create identity → Domain**: the domain in `EMAIL_FROM`. Add the
+     three DKIM CNAME records it shows to your DNS, and a DMARC record
+     (`_dmarc` TXT `v=DMARC1; p=none;`). Wait until the identity shows _Verified_.
+   - **Production access**: new SES accounts are in the sandbox and can only send to verified
+     addresses. For dev you can verify your own test addresses; before real users sign in,
+     request production access (Account dashboard → Request production access).
+   - **SMTP settings → Create SMTP credentials**: this creates an IAM user that can only send
+     email and shows an SMTP user name and password once. They aren't the IAM access keys.
+   - Build the URL: `smtps://USER:PASSWORD@email-smtp.<region>.amazonaws.com:465`.
+     **Percent-encode the password**: SES passwords often contain `/`, `+` or `=`, and an
+     unencoded `/` makes the mailer fail. To encode it without leaving it in your shell
+     history: `read -rs P && P="$P" node -p 'encodeURIComponent(process.env.P)'`, then paste.
+
+   Any other SMTP provider works the same way. Cloud Run blocks only port 25.
 
 6. **GitHub environments**: in the repository, Settings → Environments, create `dev` and `prod`.
    - `dev`: Deployment branches and tags → _Selected_: branch `main`.
@@ -81,23 +95,23 @@ You need `gcloud` and `terraform` (≥ 1.6), and to be Owner of the GCP project.
 
    **Variables**
 
-   | Name                             | Value                                                   | Required |
-   | -------------------------------- | ------------------------------------------------------- | -------- |
-   | `GCP_PROJECT_ID`                 | bootstrap output                                        | yes      |
-   | `GCP_REGION`                     | bootstrap output (default `us-east4`)                   | no       |
-   | `GCP_WORKLOAD_IDENTITY_PROVIDER` | bootstrap output                                        | yes      |
-   | `GCP_SERVICE_ACCOUNT`            | bootstrap output                                        | yes      |
-   | `TF_STATE_BUCKET`                | bootstrap output                                        | yes      |
-   | `EMAIL_FROM`                     | e.g. `Couples Budget <no-reply@your-domain>`            | yes      |
-   | `CLOUD_RUN_MAX_INSTANCES`        | default `2`                                             | no       |
-   | `CUSTOM_DOMAIN`                  | e.g. `budget.example.com`; empty uses the `run.app` URL | no       |
+   | Name                             | Value                                                              | Required |
+   | -------------------------------- | ------------------------------------------------------------------ | -------- |
+   | `GCP_PROJECT_ID`                 | bootstrap output                                                   | yes      |
+   | `GCP_REGION`                     | bootstrap output (default `us-east4`)                              | no       |
+   | `GCP_WORKLOAD_IDENTITY_PROVIDER` | bootstrap output                                                   | yes      |
+   | `GCP_SERVICE_ACCOUNT`            | bootstrap output                                                   | yes      |
+   | `TF_STATE_BUCKET`                | bootstrap output                                                   | yes      |
+   | `EMAIL_FROM`                     | e.g. `Couples Budget <no-reply@your-domain>` (SES-verified domain) | yes      |
+   | `CLOUD_RUN_MAX_INSTANCES`        | default `2`                                                        | no       |
+   | `CUSTOM_DOMAIN`                  | e.g. `budget.example.com`; empty uses the `run.app` URL            | no       |
 
    **Secrets**
 
    | Name           | Value                                                           |
    | -------------- | --------------------------------------------------------------- |
    | `DATABASE_URL` | Neon connection string from step 4 (that environment's project) |
-   | `EMAIL_SERVER` | SMTP URL from step 5                                            |
+   | `EMAIL_SERVER` | SES SMTP URL from step 5                                        |
 
 The first deploy (push to `main` for dev, publish a release for prod) creates the
 KMS key, secrets and the Cloud Run service, applies the migrations and rolls out the image.
