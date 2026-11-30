@@ -7,7 +7,7 @@ import { getDashboard, type DashboardPartner } from "@/server/dashboard";
 import { requireUnlockedActor } from "@/server/session";
 
 export default async function DashboardPage() {
-  const actor = await requireUnlockedActor("/dashboard");
+  const actor = await requireUnlockedActor();
   const dashboard = await getDashboard(actor);
   const t = await getTranslations("dashboard");
   const tc = await getTranslations("common");

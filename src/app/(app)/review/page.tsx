@@ -12,7 +12,7 @@ import { BudgetGlance } from "./BudgetGlance";
 import { Summary } from "./Summary";
 
 export default async function ReviewPage() {
-  const actor = await requireUnlockedActor("/review");
+  const actor = await requireUnlockedActor();
   const page = await getReviewPage(actor);
   const t = await getTranslations("review");
 

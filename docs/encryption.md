@@ -199,6 +199,11 @@ sign-out actions).
   requests; the wrap for that credential is added in the same request.
 - Family pages: `src/proxy.ts` sends a signed-in browser without `cb_unlock` to
   `/unlock?next=…`; the `(app)` layout calls `requireUnlockedActor()` for the real check.
+  Otherwise the proxy copies the requested path and query into the `x-cb-request-path` request
+  header (always overwriting what the browser sent; see `src/lib/request-path.ts`), so when the
+  cookie no longer opens the family key, or the session has ended, `requireUnlockedActor()`
+  sends the person to `/unlock?next=…` or `/signin?callbackUrl=…` for the page they opened,
+  query included, instead of `/dashboard`.
 - Removing a passkey (settings) also deletes its family key wrap, and the last passkey can't be
   removed.
 

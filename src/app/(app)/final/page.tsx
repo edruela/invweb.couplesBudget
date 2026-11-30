@@ -19,7 +19,7 @@ const dot = { A: "bg-partner-a", B: "bg-partner-b", family: "bg-ink" } as const;
 const text = { A: "text-partner-a", B: "text-partner-b" } as const;
 
 export default async function FinalPage() {
-  const actor = await requireUnlockedActor("/final");
+  const actor = await requireUnlockedActor();
   const page = await getFinalPage(actor);
   const t = await getTranslations("final");
 

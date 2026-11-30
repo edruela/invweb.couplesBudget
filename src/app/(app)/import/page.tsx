@@ -6,7 +6,7 @@ import { requireUnlockedActor } from "@/server/session";
 import { ImportFlow } from "./ImportFlow";
 
 export default async function ImportPage() {
-  const actor = await requireUnlockedActor("/import");
+  const actor = await requireUnlockedActor();
   const page = await getImportPage(actor);
   const t = await getTranslations("import");
   const te = await getTranslations("errors");
