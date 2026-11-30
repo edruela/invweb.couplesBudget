@@ -1021,5 +1021,101 @@
       },
       "understoodRequired": "Tick the box to confirm you understand."
     }
+  },
+  "landing": {
+    "meta": {
+      "title": "Couples Budget – plan your year's budget together",
+      "description": "A free, open-source app for couples: each partner plans privately, then you review together and agree on one budget for the year."
+    },
+    "nav": {
+      "label": "Couples Budget",
+      "signIn": "Sign in"
+    },
+    "hero": {
+      "title": "Plan your year's budget together",
+      "lead": "Each of you plans privately first, then you sit down side by side and agree on one budget for the year. No spreadsheets passed back and forth.",
+      "start": "Start planning, free",
+      "how": "See how it works",
+      "note": "Free and open source. You only need an email address."
+    },
+    "walkthrough": {
+      "play": "Play the walkthrough",
+      "pause": "Pause the walkthrough",
+      "posterAlt": "The final budget for 2027, approved by Daniel and Maria, with each partner's regular expenses and special projects and the decisions made at the joint review.",
+      "gifAlt": "A walkthrough of the app: signing in, importing the year's expenses, setting a commitment, taking expenses on the board, reviewing together and approving the final budget."
+    },
+    "how": {
+      "title": "How it works",
+      "intro": "Four steps from last year's spending to a budget you both agreed to.",
+      "steps": {
+        "import": {
+          "title": "Import the year's expenses",
+          "body": "Upload a CSV from the finance tool you already use, with one line per category. You see a preview, and any problem rows are explained, before anything is saved.",
+          "alt": "The import preview listing expenses by category, with their buckets and amounts."
+        },
+        "commit": {
+          "title": "Each partner sets a commitment",
+          "body": "Each of you decides privately how much you can put in every month, and for the year's special projects. Your partner doesn't see your numbers yet.",
+          "alt": "The commitment screen with a monthly and an annual contribution."
+        },
+        "board": {
+          "title": "Take expenses on the board",
+          "body": "Drag the expenses you'll cover into your lane, or use the Add button. A meter shows how much of your commitment you've used, and warns you before you go over.",
+          "alt": "The planning board with expenses taken by each partner and their budget meters."
+        },
+        "review": {
+          "title": "Review together and approve",
+          "body": "Now you see everything side by side. Reassign or split expenses, adjust amounts, and approve. The budget is final once you have both approved.",
+          "alt": "The joint review showing both partners' totals and the expenses each one covers."
+        }
+      }
+    },
+    "why": {
+      "title": "Why couples use it",
+      "private": {
+        "title": "Private until you review",
+        "body": "Before the joint review, the app never shows you your partner's amounts or totals. Each of you plans honestly, then you talk it through together."
+      },
+      "encrypted": {
+        "title": "Encrypted for your family",
+        "body": "Every family's budget is encrypted with its own key. Opening it takes one of your passkeys or your family passphrase, so a stolen copy of the database is useless on its own."
+      },
+      "free": {
+        "title": "Free and open source",
+        "body": "No ads, no subscription and no selling your data. The code is public under the GNU AGPL, so anyone can check how it works."
+      }
+    },
+    "faq": {
+      "title": "Questions",
+      "cost": {
+        "q": "How much does it cost?",
+        "a": "Nothing. Couples Budget is free. If it helps you, you can support the project on GitHub."
+      },
+      "need": {
+        "q": "What do I need to start?",
+        "a": "An email address, and a CSV of last year's expenses with one line per category. Start from the import template if your finance tool can't export one."
+      },
+      "template": "Download the import template",
+      "data": {
+        "q": "What happens to our data?",
+        "a": "Your budget is stored encrypted, and unlocking it takes one of your passkeys or your family passphrase. You sign in with a passkey or an email link, never a password."
+      },
+      "alone": {
+        "q": "Can I use it on my own?",
+        "a": "You can create a family and start planning on your own, but approving a budget takes both partners: the app is built for two."
+      }
+    },
+    "support": {
+      "title": "Support the project",
+      "body": "Couples Budget is an independent open-source project. Donations help pay for hosting and for the time to keep improving it.",
+      "sponsor": "Sponsor on GitHub"
+    },
+    "footer": {
+      "label": "Project links",
+      "source": "Source code",
+      "license": "License (AGPL-3.0)",
+      "sponsor": "Sponsor on GitHub",
+      "signIn": "Sign in"
+    }
   }
 }

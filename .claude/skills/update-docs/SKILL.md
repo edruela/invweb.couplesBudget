@@ -52,7 +52,8 @@ npm run db:up            # Postgres must be running
 npm run docs:screenshots # production build, then Playwright on port 3100 (~2 minutes)
 ```
 
-It rewrites every PNG and `walkthrough.gif`. Look at the changed images before keeping them
+It rewrites every PNG and `walkthrough.gif`, then `scripts/sync-landing-images.mjs` copies the
+ones the landing page uses to `src/assets/landing/` (keep both folders in the same change). Look at the changed images before keeping them
 (Read them): they must show the screen the README text says they show. If a screen was added or
 removed, change `docs/screenshots/capture.spec.ts` and the README together.
 
