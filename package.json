@@ -32,7 +32,7 @@
     "test:watch": "vitest",
     "pretest:e2e": "node scripts/check-node.mjs",
     "test:e2e": "playwright test",
-    "docs:screenshots": "npm run build && playwright test -c playwright.docs.config.ts && node scripts/make-walkthrough-gif.mjs"
+    "docs:screenshots": "npm run build && playwright test -c playwright.docs.config.ts && node scripts/make-walkthrough-gif.mjs && node scripts/sync-landing-images.mjs"
   },
   "dependencies": {
     "@auth/prisma-adapter": "^2.11.3",
