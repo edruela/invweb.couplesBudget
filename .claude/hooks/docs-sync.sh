@@ -21,8 +21,9 @@ state_file="$state_dir/reviewed"
 
 # Code whose changes can make the docs wrong. Markdown is documentation, never code.
 code_paths=(
-  src prisma infra e2e scripts messages .github
+  src prisma infra e2e scripts messages .github docs/screenshots
   package.json next.config.ts docker-compose.yml Dockerfile .env.example playwright.config.ts
+  playwright.docs.config.ts
   ':(exclude)*.md' ':(exclude)**/*.md'
 )
 
