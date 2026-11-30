@@ -36,6 +36,12 @@ export const SESSION_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 /** Holds the random token that binds a WebAuthn challenge to this browser. */
 export const CHALLENGE_COOKIE = "cb_webauthn";
+/**
+ * The same for the sign-in page's autofill request, which waits in the background while the
+ * "Sign in with passkey" button can start its own: one cookie each, so neither overwrites the
+ * other's challenge.
+ */
+export const AUTOFILL_CHALLENGE_COOKIE = "cb_webauthn_autofill";
 
 /** The Auth.js session cookie name: the same rule Auth.js uses (`__Secure-` on https). */
 export function sessionCookieName(secure: boolean): string {

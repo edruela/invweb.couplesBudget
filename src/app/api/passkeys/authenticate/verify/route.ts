@@ -7,5 +7,7 @@ import { passkeyRoute, readJsonBody } from "@/server/passkeys/http";
  */
 export async function POST(request: Request) {
   const body = await readJsonBody(request);
-  return passkeyRoute(request, () => passkeySignIn({ response: body.response, next: body.next }));
+  return passkeyRoute(request, () =>
+    passkeySignIn({ response: body.response, next: body.next, autofill: body.autofill === true }),
+  );
 }

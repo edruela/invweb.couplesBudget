@@ -10,6 +10,7 @@ export async function POST(request: Request) {
   return passkeyRoute(request, async () => ({
     options: await beginAuthentication({
       credentialId: typeof body.credentialId === "string" ? body.credentialId : undefined,
+      autofill: body.autofill === true,
     }),
   }));
 }
