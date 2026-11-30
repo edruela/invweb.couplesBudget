@@ -1,5 +1,5 @@
 import "server-only";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { auth } from "@/auth";
 import {
@@ -9,6 +9,7 @@ import {
   type Actor,
   type FamilyKey,
 } from "./crypto";
+import { REQUEST_PATH_HEADER, returnPathFrom } from "@/lib/request-path";
 import { findFamilyContext } from "./tenant";
 
 export { safeCallbackUrl } from "@/lib/safe-redirect";
@@ -34,6 +35,11 @@ export async function requireSessionUser(returnTo?: string): Promise<SessionUser
   const user = await getSessionUser();
   if (!user) redirect(signInPath(returnTo));
   return user;
+}
+
+/** The path and query of the family page being rendered, from the header src/proxy.ts sets. */
+async function requestedPath(): Promise<string | undefined> {
+  return returnPathFrom((await headers()).get(REQUEST_PATH_HEADER));
 }
 
 const signInPath = (returnTo?: string) =>
@@ -90,12 +96,14 @@ export async function requireSignedInActor(returnTo?: string): Promise<SessionAc
 
 /**
  * A signed-in member of a family whose session is unlocked. Otherwise: sign-in, onboarding (no
- * family yet) or `/unlock?next=<returnTo>` (locked on this device).
+ * family yet) or `/unlock?next=<returnTo>` (locked on this device). Without `returnTo` it comes
+ * back to the page that was asked for (path and query, set by src/proxy.ts), else /dashboard.
  */
 export async function requireUnlockedActor(returnTo?: string): Promise<UnlockedActor> {
-  const actor = await requireSignedInActor(returnTo);
+  const back = returnTo ?? (await requestedPath());
+  const actor = await requireSignedInActor(back);
   if (!actor.familyId) redirect("/onboarding");
-  if (!actor.familyKey) redirect(`/unlock?next=${encodeURIComponent(returnTo ?? "/dashboard")}`);
+  if (!actor.familyKey) redirect(`/unlock?next=${encodeURIComponent(back ?? "/dashboard")}`);
   return actor as UnlockedActor;
 }
 

@@ -9,7 +9,7 @@ import { PasskeysSection } from "./PasskeysSection";
 import { SettingsForm } from "./SettingsForm";
 
 export default async function SettingsPage() {
-  const actor = await requireUnlockedActor("/settings");
+  const actor = await requireUnlockedActor();
   const settings = await getFamilySettings(actor);
   const t = await getTranslations("settings");
   const tc = await getTranslations("common");

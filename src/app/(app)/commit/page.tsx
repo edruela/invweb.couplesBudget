@@ -5,7 +5,7 @@ import { requireUnlockedActor } from "@/server/session";
 import { CommitForm } from "./CommitForm";
 
 export default async function CommitPage() {
-  const actor = await requireUnlockedActor("/commit");
+  const actor = await requireUnlockedActor();
   const page = await getCommitmentPage(actor);
   const t = await getTranslations("commit");
   const status = page.mine?.status ?? "none";

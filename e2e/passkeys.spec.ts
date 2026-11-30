@@ -155,3 +155,20 @@ test("a session without the unlock cookie is sent to /unlock and back", async ({
   await page.getByRole("button", { name: "Unlock with passkey" }).click();
   await expect(page).toHaveURL(/\/settings$/);
 });
+
+test("a stale unlock cookie also comes back to the page that was asked for", async ({
+  browser,
+}) => {
+  test.setTimeout(90_000);
+  const page = await newDevice(browser);
+  await createFamilyAs(page, uniqueEmail("stale"), "Ana", "Stale cookie family");
+  // A cookie is present (so the proxy lets the request through) but no longer opens the key,
+  // as after signing in on this browser in another tab.
+  const cookie = (await unlockCookie(page))!;
+  await page.context().addCookies([{ ...cookie, value: "stale" }]);
+
+  await page.goto("/settings?tab=family");
+  await expect(page).toHaveURL(/\/unlock\?next=%2Fsettings%3Ftab%3Dfamily$/);
+  await page.getByRole("button", { name: "Unlock with passkey" }).click();
+  await expect(page).toHaveURL(/\/settings\?tab=family$/);
+});

@@ -7,7 +7,7 @@ import { BoardClient } from "./BoardClient";
 export const dynamic = "force-dynamic";
 
 export default async function BoardPage() {
-  const actor = await requireUnlockedActor("/board");
+  const actor = await requireUnlockedActor();
   const board = await getBoard(actor);
   const t = await getTranslations("board");
   const partner = board.partner?.name;

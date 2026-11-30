@@ -9,7 +9,8 @@ import { MainNav } from "./MainNav";
 
 /** App shell for family members with an unlocked session. */
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  // Signed in, in a family and unlocked on this device; otherwise sign-in, onboarding or unlock.
+  // Signed in, in a family and unlocked on this device; otherwise sign-in, onboarding or unlock,
+  // coming back afterwards to the page that was asked for (set by src/proxy.ts).
   const actor = await requireUnlockedActor();
   const { user } = actor;
   const shell = await getShellInfo(actor);
