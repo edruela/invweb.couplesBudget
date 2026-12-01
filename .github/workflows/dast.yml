@@ -1,8 +1,9 @@
 name: DAST
 
-# Scans the site OWASP ZAP can reach after every successful Deploy: a push to main deployed dev
-# (full scan: spider, passive and active), a release deployed prod (baseline: spider and passive
-# only, never an active attack; a full scan of the prod host is refused). Unauthenticated.
+# Called by deploy.yml after every deploy. Scans the deployed environment with OWASP ZAP: dev
+# gets a full scan (spider, passive and active), prod a baseline (spider and passive only,
+# never an active attack; a full scan of prod is refused). Unauthenticated. The URL is the
+# environment's DAST_URL variable, or else the URL the deploy served the app at.
 #
 # It never sends email because ZAP never sends a POST: the spider doesn't submit forms
 # (spider.postform=false), the DOM XSS rule 40026 is off in .zap/rules.tsv (it drives a browser
@@ -12,36 +13,40 @@ name: DAST
 # Don't add -j or turn 40026 back on without a request filter that drops POSTs.
 #
 # Findings go only to code scanning (category zap-<environment>); logs and the job summary
-# show counts. Rule levels: .zap/rules.tsv (FAIL blocks).
+# show counts. Rule levels: .zap/rules.tsv (FAIL blocks). The deploy has already happened, so
+# a FAIL marks the Deploy run red but rolls nothing back.
 #
-# No GitHub `environment:` here, so prod's required reviewers never gate a scan.
+# No GitHub `environment:` here, so environment approvals never gate a scan.
 
 on:
-  workflow_run:
-    workflows: [Deploy]
-    types: [completed]
+  workflow_call:
+    inputs:
+      environment:
+        description: The environment that was deployed (dev or prod)
+        required: true
+        type: string
+      url:
+        description: The https origin to scan
+        required: true
+        type: string
 
 permissions: {}
 
-# One scan per environment at a time; a newer deploy cancels the older scan. Deploy only runs
-# for push (dev) and release (prod), matching scripts/security/dast.mjs.
-concurrency:
-  group: dast-${{ github.event.workflow_run.event == 'release' && 'prod' || 'dev' }}
-  cancel-in-progress: true
-
 jobs:
   zap:
-    if: github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     permissions:
       contents: read
       security-events: write
       actions: read
+    # One scan per environment at a time; a newer deploy cancels the older scan.
+    concurrency:
+      group: dast-${{ inputs.environment }}
+      cancel-in-progress: true
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha }}
           persist-credentials: false
 
       - uses: actions/setup-node@v7
@@ -51,11 +56,9 @@ jobs:
       - name: Pick the target
         id: target
         env:
-          DEPLOY_EVENT: ${{ github.event.workflow_run.event }}
-          # Optional repository variables, for when an environment's domain changes.
-          DAST_DEV_URL: ${{ vars.DAST_DEV_URL }}
-          DAST_PROD_URL: ${{ vars.DAST_PROD_URL }}
-        run: node scripts/security/dast.mjs "$DEPLOY_EVENT" >> "$GITHUB_OUTPUT"
+          ENVIRONMENT: ${{ inputs.environment }}
+          URL: ${{ inputs.url }}
+        run: node scripts/security/dast.mjs "$ENVIRONMENT" "$URL" >> "$GITHUB_OUTPUT"
 
       - name: Scan with ZAP
         id: zap
@@ -64,7 +67,6 @@ jobs:
           TARGET_URL: ${{ steps.target.outputs.url }}
           SCAN: ${{ steps.target.outputs.scan }}
           ENVIRONMENT: ${{ steps.target.outputs.environment }}
-          DAST_PROD_URL: ${{ vars.DAST_PROD_URL }}
         run: |
           # A full (active) scan is opt-in and never runs against prod: refused when the
           # environment is prod or the URL is a prod host (any case, trailing slash ignored).
@@ -72,8 +74,7 @@ jobs:
           case "$SCAN" in
             full)
               target=$(lower "$TARGET_URL")
-              if [ "$ENVIRONMENT" = "prod" ] || [ "$target" = "https://couplesbudget.invweb.net" ] ||
-                { [ -n "$DAST_PROD_URL" ] && [ "$target" = "$(lower "$DAST_PROD_URL")" ]; }; then
+              if [ "$ENVIRONMENT" = "prod" ] || [ "$target" = "https://couplesbudget.invweb.net" ]; then
                 echo "::error::Refusing a full (active) scan of prod."
                 echo "exit-code=3" >> "$GITHUB_OUTPUT"
                 exit 3
@@ -92,8 +93,8 @@ jobs:
           # The image runs as user zap (uid 1000), the runner as 1001: give ZAP a writable dir.
           wrk=$(mktemp -d)
           cp .zap/rules.tsv .zap/context.context "$wrk/"
-          # A target set through DAST_DEV_URL / DAST_PROD_URL (an https origin, checked by
-          # dast.mjs) is added to the context's scope; the exclusions stay as they are.
+          # The target (an https origin, checked by dast.mjs) is added to the context's scope,
+          # so a DAST_URL or run.app URL is scanned too; the exclusions stay as they are.
           origin_re=$(printf '%s' "$TARGET_URL" | sed 's/[.]/\\\\./g')
           sed -i "0,/<excregexes>/s|<excregexes>|<incregexes>${origin_re}(/.*)?</incregexes>\n        <excregexes>|" \
             "$wrk/context.context"
@@ -133,9 +134,6 @@ jobs:
         with:
           sarif_file: .security-reports/zap.sarif
           category: zap-${{ steps.target.outputs.environment }}
-          # workflow_run runs on the default branch; tie the results to the deployed commit.
-          ref: refs/heads/${{ github.event.repository.default_branch }}
-          sha: ${{ github.event.workflow_run.head_sha }}
 
       - name: Fail on ZAP FAIL rules
         if: always()

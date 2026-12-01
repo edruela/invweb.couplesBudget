@@ -200,7 +200,7 @@ deploy. The tools run in Docker from images pinned in `security/tools/Dockerfile
 | ---------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Every pull request and every deploy (before it)      | `security` job in `.github/workflows/ci.yml`                        | Semgrep on our code, Trivy on npm dependencies (`package-lock.json`) and Terraform (`infra/`), Gitleaks over the full git history                    |
 | Every deploy, between building and pushing the image | "Scan the image" step in `.github/workflows/deploy-environment.yml` | Trivy on the built image                                                                                                                             |
-| After every successful deploy                        | `.github/workflows/dast.yml`                                        | OWASP ZAP, signed out: a full scan (spider and active scan) of dev, a passive baseline scan of prod. A full scan of the prod host is always refused. |
+| After every deploy                                   | `dast` job in `.github/workflows/deploy.yml` (`dast.yml`)           | OWASP ZAP, signed out: a full scan (spider and active scan) of dev, a passive baseline scan of prod. A full scan of the prod host is always refused. |
 
 Semgrep runs the project rules in `.semgrep/couples-budget.yml` plus the registry rulesets
 `p/typescript`, `p/react` and `p/nodejs`. Semgrep's Next.js ruleset (`p/nextjs`) has no rules
@@ -209,11 +209,11 @@ The registry rulesets aren't pinned: they are downloaded on every run, so a new 
 rule can block a pull request without any change here. Fix the code, or add a `nosemgrep`
 exception with its reason and review date.
 
-ZAP scans `https://couplesbudget-dev.invweb.net` and `https://couplesbudget.invweb.net`
-(`scripts/security/dast.mjs`). If an environment's domain changes, or it has none and serves its
-`run.app` URL, set the repository variable `DAST_DEV_URL` or `DAST_PROD_URL` to that https origin
-(**Settings → Secrets and variables → Actions → Variables**); the scan adds it to ZAP's scope, and
-a full scan is still refused for prod and for any URL equal to `DAST_PROD_URL`.
+ZAP scans the URL the deploy just served the app at (the custom domain, or the `run.app` URL if
+there is none). To scan a different https origin, set the optional `DAST_URL` variable in that
+GitHub environment (**Settings → Environments → dev/prod → Environment variables**). The scan adds
+the URL to ZAP's scope, and a full scan is always refused for prod. The scan runs after the deploy
+job in the same Deploy run, so it never holds a deploy up; a `FAIL` marks that run red.
 
 ZAP never sends email, because it never sends a POST: the spider doesn't submit forms
 (`spider.postform=false`), the DOM XSS rule 40026 is off in `.zap/rules.tsv` (it drives a browser

@@ -13,8 +13,8 @@ on:
 permissions:
   contents: read
   id-token: write # Workload Identity Federation to Google Cloud
-  # The security job in ci.yml uploads SARIF to code scanning; a called workflow can't have
-  # more permissions than its caller.
+  # The security job in ci.yml, the image scan and the DAST scan upload SARIF to code
+  # scanning; a called workflow can't have more permissions than its caller.
   security-events: write
   actions: read
 
@@ -29,3 +29,12 @@ jobs:
     with:
       environment: ${{ github.event_name == 'release' && 'prod' || 'dev' }}
     secrets: inherit
+
+  # OWASP ZAP against what was just deployed (see dast.yml). Runs after the deploy, so it never
+  # holds one up; a FAIL marks this run red but rolls nothing back.
+  dast:
+    needs: deploy
+    uses: ./.github/workflows/dast.yml
+    with:
+      environment: ${{ github.event_name == 'release' && 'prod' || 'dev' }}
+      url: ${{ needs.deploy.outputs.dast_url }}

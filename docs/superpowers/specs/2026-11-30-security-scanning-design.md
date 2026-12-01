@@ -87,11 +87,14 @@ with a fixed version fail the deploy before anything reaches Artifact Registry o
 Findings without a fix (often in the base image's OS packages) are reported but don't block:
 there is nothing to upgrade to, and blocking on them would stop every deploy.
 
-### Public-page scans (DAST): new `dast.yml` workflow after each deploy
+### Public-page scans (DAST): `dast.yml`, called by `deploy.yml` after each deploy
 
-A separate workflow triggered by `workflow_run` when the `Deploy` workflow completes
-successfully; it scans the environment that run deployed (`dev` for a push to `main`, `prod` for
-a release) against its custom domain. Being separate means a deploy never waits for a scan.
+A `dast` job in the Deploy workflow, after the deploy job, calls the reusable `dast.yml`; it
+scans the environment that run deployed (`dev` for a push to `main`, `prod` for a release) at the
+environment's optional `DAST_URL` variable, or else the URL the deploy served the app at. (It was
+first a separate `workflow_run` workflow, but that can't read environment variables: prod only
+admits `v*` tags.) It has no `environment:` key, so approvals never gate it, and it runs after the
+deploy, so a deploy never waits for a scan.
 Timeout 30 minutes. Concurrency group per environment with cancel-in-progress: a newer deploy
 cancels a running scan and starts a fresh one, so results never mix two versions.
 

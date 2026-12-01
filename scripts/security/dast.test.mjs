@@ -6,60 +6,54 @@ import { dastTarget } from "./dast.mjs";
 const cli = fileURLToPath(new URL("./dast.mjs", import.meta.url));
 
 describe("dastTarget", () => {
-  it("scans dev fully after a push to main", () => {
-    expect(dastTarget("push")).toEqual({
+  it("scans dev fully", () => {
+    expect(dastTarget("dev", "https://couplesbudget-dev.invweb.net")).toEqual({
       environment: "dev",
       url: "https://couplesbudget-dev.invweb.net",
       scan: "full",
     });
   });
 
-  it("scans prod with a baseline after a release", () => {
-    expect(dastTarget("release")).toEqual({
+  it("scans prod with a baseline only", () => {
+    expect(dastTarget("prod", "https://couplesbudget.invweb.net/")).toEqual({
       environment: "prod",
       url: "https://couplesbudget.invweb.net",
       scan: "baseline",
     });
   });
 
-  it("refuses any other event", () => {
-    expect(() => dastTarget("pull_request")).toThrow();
-  });
-
-  it("scans the URL set in DAST_DEV_URL / DAST_PROD_URL when a domain changes", () => {
-    const env = {
-      DAST_DEV_URL: "https://dev-app-abc.a.run.app/",
-      DAST_PROD_URL: "https://budget.example.org",
-    };
-    expect(dastTarget("push", env)).toEqual({
-      environment: "dev",
-      url: "https://dev-app-abc.a.run.app",
-      scan: "full",
-    });
-    expect(dastTarget("release", env)).toEqual({
-      environment: "prod",
-      url: "https://budget.example.org",
-      scan: "baseline",
-    });
-  });
-
-  it("ignores an empty override and refuses one that isn't an https origin", () => {
-    expect(dastTarget("push", { DAST_DEV_URL: "" }).url).toBe(
-      "https://couplesbudget-dev.invweb.net",
+  it("accepts a run.app URL when an environment has no custom domain", () => {
+    expect(dastTarget("dev", "https://app-dev-abc-ue.a.run.app").url).toBe(
+      "https://app-dev-abc-ue.a.run.app",
     );
-    expect(() => dastTarget("push", { DAST_DEV_URL: "http://dev.example.org" })).toThrow();
-    expect(() => dastTarget("push", { DAST_DEV_URL: "https://dev.example.org/path" })).toThrow();
-    expect(() => dastTarget("release", { DAST_PROD_URL: "not a url" })).toThrow();
+  });
+
+  it("refuses any other environment", () => {
+    expect(() => dastTarget("staging", "https://example.org")).toThrow();
+    expect(() => dastTarget("constructor", "https://example.org")).toThrow();
+  });
+
+  it("refuses a URL that isn't an https origin", () => {
+    expect(() => dastTarget("dev", "")).toThrow();
+    expect(() => dastTarget("dev", "not a url")).toThrow();
+    expect(() => dastTarget("dev", "http://dev.example.org")).toThrow();
+    expect(() => dastTarget("dev", "https://dev.example.org/path")).toThrow();
+    expect(() => dastTarget("dev", "https://user@dev.example.org")).toThrow();
   });
 });
 
 describe("CLI", () => {
   it("prints GITHUB_OUTPUT lines", () => {
-    const out = execFileSync("node", [cli, "push"], { encoding: "utf8" });
+    const out = execFileSync("node", [cli, "dev", "https://couplesbudget-dev.invweb.net/"], {
+      encoding: "utf8",
+    });
     expect(out).toBe("environment=dev\nurl=https://couplesbudget-dev.invweb.net\nscan=full\n");
   });
 
-  it("exits non-zero for an unknown event", () => {
-    expect(() => execFileSync("node", [cli, "pull_request"], { stdio: "pipe" })).toThrow();
+  it("exits non-zero for an unknown environment or a missing URL", () => {
+    expect(() =>
+      execFileSync("node", [cli, "staging", "https://x.org"], { stdio: "pipe" }),
+    ).toThrow();
+    expect(() => execFileSync("node", [cli, "dev"], { stdio: "pipe" })).toThrow();
   });
 });
