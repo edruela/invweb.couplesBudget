@@ -205,6 +205,9 @@ deploy. The tools run in Docker from images pinned in `security/tools/Dockerfile
 Semgrep runs the project rules in `.semgrep/couples-budget.yml` plus the registry rulesets
 `p/typescript`, `p/react` and `p/nodejs`. Semgrep's Next.js ruleset (`p/nextjs`) has no rules
 yet, so Next.js redirects are covered only by the project rule `cb-open-redirect`.
+The registry rulesets aren't pinned: they are downloaded on every run, so a new upstream `ERROR`
+rule can block a pull request without any change here. Fix the code, or add a `nosemgrep`
+exception with its reason and review date.
 
 ZAP never sends email, because it never sends a POST: the spider doesn't submit forms
 (`spider.postform=false`), the DOM XSS rule 40026 is off in `.zap/rules.tsv` (it drives a browser
