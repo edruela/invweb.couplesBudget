@@ -1,0 +1,29 @@
+# Trivy exceptions. Each entry needs a `statement` (why it's accepted) and an `expired_at`
+# date, after which the finding blocks again. Format: https://trivy.dev/latest/docs/configuration/filtering/
+vulnerabilities:
+  - id: CVE-2026-82659
+    purls:
+      - pkg:npm/nodemailer
+    statement: >-
+      nodemailer file read / SSRF through the message-level `raw` option. We never pass `raw`
+      (src/server/mailer.ts sends to, from, subject, text). The fix is nodemailer 9.0.1, a major
+      upgrade outside next-auth 5.0.0-beta.32's peer range (^7 || ^8). Revisit with next-auth.
+    expired_at: 2027-01-31
+  - id: GHSA-2x7j-588g-ccc2
+    purls:
+      - pkg:npm/nodemailer
+    statement: >-
+      Quadratic addressparser on long address lists. Recipient addresses come from the sign-in
+      and invite forms, validated as one email with z.email(). The fix is nodemailer 9.1.0, a
+      major upgrade outside next-auth 5.0.0-beta.32's peer range (^7 || ^8). Revisit with next-auth.
+    expired_at: 2027-01-31
+  - id: GHSA-v53p-9fqp-m79j
+    purls:
+      - pkg:npm/nodemailer
+    statement: >-
+      Quadratic backtracking in addressparser's free-text fallback. Recipient addresses come
+      from the sign-in and invite forms, validated as one email with z.email(). The fix is
+      nodemailer 10.0.6, a major upgrade outside next-auth 5.0.0-beta.32's peer range
+      (^7 || ^8). Revisit with next-auth.
+    expired_at: 2027-01-31
+misconfigurations: []
