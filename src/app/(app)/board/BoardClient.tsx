@@ -623,12 +623,12 @@ function Meter({
       : t(meter.level === "near" ? "meter.near" : "meter.ok", { amount: money(meter.remaining) });
   const bar =
     meter.level === "over"
-      ? "bg-over"
+      ? "fill-over"
       : meter.level === "near"
-        ? "bg-uncovered"
+        ? "fill-uncovered"
         : slot === "A"
-          ? "bg-partner-a"
-          : "bg-partner-b";
+          ? "fill-partner-a"
+          : "fill-partner-b";
   const text =
     meter.level === "over" ? "text-over" : meter.level === "near" ? "text-uncovered" : "text-muted";
 
@@ -656,7 +656,10 @@ function Meter({
         aria-valuetext={status}
         className="h-2 overflow-hidden rounded bg-[#EAEDF2]"
       >
-        <div className={`h-2 rounded ${bar}`} style={{ width: `${meter.barPercent}%` }} />
+        {/* An SVG width attribute, not a style: the CSP allows no inline style attributes. */}
+        <svg className="block h-2 w-full" aria-hidden="true">
+          <rect width={`${meter.barPercent}%`} height="100%" rx="4" className={bar} />
+        </svg>
       </div>
     </div>
   );

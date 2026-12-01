@@ -13,7 +13,7 @@ name: DAST
 # Don't add -j or turn 40026 back on without a request filter that drops POSTs.
 #
 # Findings go only to code scanning (category zap-<environment>); logs and the job summary
-# show counts. Rule levels: .zap/rules.tsv (FAIL blocks). The deploy has already happened, so
+# show counts. Rule levels: .zap/rules.tsv (FAIL blocks; IGNORE rules are left out of the SARIF). The deploy has already happened, so
 # a FAIL marks the Deploy run red but rolls nothing back.
 #
 # No GitHub `environment:` here, so environment approvals never gate a scan.
@@ -122,7 +122,7 @@ jobs:
 
       - name: Convert to SARIF
         if: always() && hashFiles('.security-reports/zap.json') != ''
-        run: node scripts/security/sarif.mjs from-zap .security-reports/zap.json .security-reports/zap.sarif
+        run: node scripts/security/sarif.mjs from-zap .security-reports/zap.json .security-reports/zap.sarif .zap/rules.tsv
 
       - name: Summary
         if: always() && hashFiles('.security-reports/zap.sarif') != ''

@@ -1,4 +1,5 @@
-import Image, { type StaticImageData } from "next/image";
+import type { StaticImageData } from "next/image";
+import { StaticImage } from "@/components/StaticImage";
 import Link from "next/link";
 import { getTranslations } from "next-intl/server";
 import importPreview from "@/assets/landing/02-import-preview.png";
@@ -97,7 +98,7 @@ export async function LandingPage() {
                     <p className="text-muted">{t(`how.steps.${key}.body`)}</p>
                   </div>
                   <div className="overflow-hidden rounded-2xl border border-line shadow-sm">
-                    <Image
+                    <StaticImage
                       src={image}
                       alt={t(`how.steps.${key}.alt`)}
                       unoptimized

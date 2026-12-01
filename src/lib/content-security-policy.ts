@@ -18,9 +18,12 @@ export function contentSecurityPolicy({ nonce, development, https }: CspOptions)
   const directives = [
     "default-src 'self'",
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${development ? " 'unsafe-eval'" : ""}`,
-    // React renders `style` props as style attributes (the board's drag transforms, next/image),
-    // and attributes can't carry a nonce.
-    "style-src 'self' 'unsafe-inline'",
+    // Production: stylesheets and nonced <style> elements only. Server-rendered style attributes
+    // are blocked, so components don't use `style` props in their first render (styles set from
+    // script, like the board's drag transforms, are allowed). Development: Next's hot reload
+    // injects <style> elements without a nonce, and a nonce would make browsers ignore
+    // 'unsafe-inline'.
+    development ? "style-src 'self' 'unsafe-inline'" : `style-src 'self' 'nonce-${nonce}'`,
     "img-src 'self' data: blob:",
     "font-src 'self'",
     "connect-src 'self'",

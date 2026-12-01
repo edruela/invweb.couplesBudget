@@ -1,10 +1,13 @@
 import { expect, test, type Page, type Response } from "@playwright/test";
 import { createFamilyAs, uniqueEmail } from "./helpers";
 
+const FIXTURE = "fixtures/budget-import-template.csv";
+
 /**
  * Every HTML page sends a strict Content-Security-Policy (ZAP rule 10038): a per-request
- * script nonce with 'strict-dynamic' instead of 'unsafe-inline', and nothing on the page
- * trips it.
+ * script nonce with 'strict-dynamic' instead of 'unsafe-inline', styles only from stylesheets
+ * and nonced <style> elements (ZAP rule 10055), and nothing on the page trips it. CI runs these
+ * against the production build; the dev server allows inline styles for hot reload.
  */
 
 /** Collects console messages about CSP violations on this page. */
@@ -16,12 +19,12 @@ function watchCspViolations(page: Page): string[] {
   return violations;
 }
 
-function scriptSrc(csp: string): string {
+function directive(csp: string, name: string): string {
   return (
     csp
       .split(";")
-      .map((directive) => directive.trim())
-      .find((directive) => directive.startsWith("script-src ")) ?? ""
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(`${name} `)) ?? ""
   );
 }
 
@@ -31,10 +34,11 @@ function expectStrictPolicy(response: Response | null): string {
   expect(csp).toContain("default-src 'self'");
   expect(csp).toContain("frame-ancestors 'none'");
   expect(csp).toContain("object-src 'none'");
-  const scripts = scriptSrc(csp);
+  const scripts = directive(csp, "script-src");
   expect(scripts).toMatch(/'nonce-[A-Za-z0-9+/=_-]+'/);
   expect(scripts).toContain("'strict-dynamic'");
   expect(scripts).not.toContain("'unsafe-inline'");
+  if (process.env.CI) expect(directive(csp, "style-src")).not.toContain("'unsafe-inline'");
   return csp;
 }
 
@@ -74,5 +78,28 @@ test("signed-in family pages send a strict CSP and run without violations", asyn
   const response = await page.goto("/dashboard");
   expect(page.url()).toMatch(/\/dashboard$/);
   expectStrictPolicy(response);
+  expect(violations).toEqual([]);
+});
+
+test("the planning board runs without violations, its meter included", async ({ page }) => {
+  test.setTimeout(90_000);
+  const violations = watchCspViolations(page);
+  await createFamilyAs(page, uniqueEmail("csp-board"), "Daniel", `CSP board ${Date.now()}`);
+  await page.goto("/import");
+  await page.locator('input[type="file"]').setInputFiles(FIXTURE);
+  await page.getByRole("button", { name: "Import 25 expenses" }).click();
+  await page.goto("/commit");
+  await page.getByLabel("Monthly contribution").fill("4,300");
+  await page.getByLabel("Annual contribution").fill("9,000");
+  await page.getByRole("button", { name: "Submit commitment" }).click();
+  await expect(page.getByText("Submitted", { exact: true })).toBeVisible();
+
+  const response = await page.goto("/board");
+  expectStrictPolicy(response);
+  await page.getByRole("button", { name: "Add to Regular expenses: Housing › Mortgage" }).click();
+  const meter = page.getByTestId("meter-regular");
+  await expect(meter).toContainText("$2,150 of $4,300/mo");
+  // The bar is drawn without a style attribute, which the CSP would block.
+  await expect(meter.locator("rect")).toHaveAttribute("width", "50%");
   expect(violations).toEqual([]);
 });

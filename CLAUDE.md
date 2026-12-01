@@ -94,6 +94,7 @@ Node 24 (see `.nvmrc`; run `nvm use`). Copy `.env.example` to `.env` first. In d
 - Partner A is blue (#1D4ED8), Partner B is green (#15803D), uncovered is amber (#B45309), over budget is red (#B91C1C). Never use colour alone: always show a name or label too.
 - Mobile-first. The board stacks its three lanes on narrow screens. Drag and drop must also work by keyboard and touch, and every card has an Add or Return button as an alternative to dragging.
 - Calm, friendly tone in copy. Keep text at WCAG AA contrast and touch targets at least 44 px.
+- No `style` props in server-rendered markup: the production CSP blocks inline style attributes. Use Tailwind classes or SVG attributes instead, and `StaticImage` (`src/components/StaticImage.tsx`) instead of `next/image`.
 
 ## Working style
 
