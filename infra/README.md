@@ -275,11 +275,10 @@ An exception is a reviewed change like any other. One place per tool:
   show there. Accepted so far: 40025 Proxy Disclosure (Cloud Run's load balancer), 10202 Absence
   of Anti-CSRF Tokens (server actions check the request's Origin) and 40026 DOM XSS (see above).
 
-The three nodemailer exceptions in `.trivyignore.yaml` expire on 2027-01-31. They rely on the
-sign-in email check at the provider: the Nodemailer provider's `normalizeIdentifier` is
-`normalizeSignInEmail` (`src/lib/sign-in-email.ts`), so only one address of at most 254 characters
-reaches nodemailer. The fixes need a major nodemailer upgrade outside next-auth's peer range:
-revisit them with next-auth.
+No Trivy exceptions are open. nodemailer is on 10.x, ahead of next-auth 5.0.0-beta.32's declared
+peer range (^7 || ^8): the app only calls `createTransport(url).sendMail` (`src/server/mailer.ts`)
+and replaces the provider's `sendVerificationRequest`, so next-auth never uses nodemailer itself.
+Recheck when upgrading next-auth.
 
 ### Tool and base image versions
 

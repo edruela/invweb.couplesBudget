@@ -84,11 +84,13 @@
   "overrides": {
     "@auth/core": {
       "@simplewebauthn/browser": "$@simplewebauthn/browser",
-      "@simplewebauthn/server": "$@simplewebauthn/server"
+      "@simplewebauthn/server": "$@simplewebauthn/server",
+      "nodemailer": "$nodemailer"
     },
     "next-auth": {
       "@simplewebauthn/browser": "$@simplewebauthn/browser",
-      "@simplewebauthn/server": "$@simplewebauthn/server"
+      "@simplewebauthn/server": "$@simplewebauthn/server",
+      "nodemailer": "$nodemailer"
     },
     "@prisma/config": {
       "effect": "^3.22.1"
