@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   checks:
     runs-on: ubuntu-latest
@@ -79,3 +82,74 @@ jobs:
           name: playwright-report
           path: playwright-report/
           retention-days: 7
+
+  # Semgrep, Trivy (dependencies, Terraform and Dockerfiles) and Gitleaks, pinned in
+  # security/tools/Dockerfile. Findings go only to code scanning (Security tab); the log and
+  # the job summary show counts per level.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # Gitleaks scans the full history
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Date for the Trivy database cache
+        id: date
+        run: echo "today=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/trivy
+          key: trivy-db-${{ steps.date.outputs.today }}
+          restore-keys: trivy-db-
+
+      - name: Security scan
+        run: scripts/security-scan.sh all
+        env:
+          SARIF_DIR: .security-reports
+
+      - name: Summary
+        if: always()
+        run: node scripts/security/sarif.mjs summary .security-reports >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Semgrep results
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: .security-reports/semgrep.sarif
+          category: semgrep
+
+      - name: Upload Trivy dependency results
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: .security-reports/trivy-deps.sarif
+          category: trivy-deps
+
+      - name: Upload Trivy configuration results
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: .security-reports/trivy-iac.sarif
+          category: trivy-iac
+
+      - name: Upload Gitleaks results
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: .security-reports/gitleaks.sarif
+          category: gitleaks

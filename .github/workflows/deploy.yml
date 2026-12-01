@@ -13,6 +13,10 @@ on:
 permissions:
   contents: read
   id-token: write # Workload Identity Federation to Google Cloud
+  # The security job in ci.yml uploads SARIF to code scanning; a called workflow can't have
+  # more permissions than its caller.
+  security-events: write
+  actions: read
 
 jobs:
   ci:
