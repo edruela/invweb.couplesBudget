@@ -13,7 +13,7 @@ export default defineConfig({
   test: {
     environment: "node",
     // *.test.ts are pure unit tests; *.int.test.ts need the database (`npm run db:up`).
-    include: ["src/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "scripts/**/*.test.mjs"],
     setupFiles: ["src/test/setup.ts"],
   },
 });
