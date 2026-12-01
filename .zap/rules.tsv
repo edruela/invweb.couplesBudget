@@ -16,3 +16,5 @@
 20019	FAIL	External Redirect: an open redirect lends our domain to phishing
 10038	FAIL	Content Security Policy (CSP) Header Not Set: CSP is our main defence against injected script
 10035	FAIL	Strict-Transport-Security Header Not Set: the site is https only and must tell browsers
+40025	IGNORE	Proxy Disclosure: reports the hosting load balancer (Cloud Run's Google Frontend), which the app cannot change or hide (review 2027-06-01)
+10202	IGNORE	Absence of Anti-CSRF Tokens: our forms post to Next.js server actions, which reject requests whose Origin does not match the host; Auth.js forms carry its own CSRF token (review 2027-06-01)

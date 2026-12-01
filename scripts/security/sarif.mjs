@@ -6,7 +6,8 @@
 //   node scripts/security/sarif.mjs summary <dir>              Markdown table for every *.sarif in dir
 //                                                              ("No reports." when there are none)
 //   node scripts/security/sarif.mjs errors <file.sarif>        number of error-level results
-//   node scripts/security/sarif.mjs from-zap <in.json> <out.sarif>
+//   node scripts/security/sarif.mjs from-zap <in.json> <out.sarif> [rules.tsv]
+//                                                              leaves out the rules.tsv IGNORE rules
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -108,12 +109,30 @@ const anchor = () => ({
 });
 
 /**
+ * The rule ids a ZAP rules file (.zap/rules.tsv) sets to IGNORE: accepted findings, each with
+ * its reason and review date in the file.
+ * @param {string} tsv
+ * @returns {Set<string>}
+ */
+export function ignoredZapRules(tsv) {
+  const ignored = new Set();
+  for (const line of tsv.split(/\r?\n/)) {
+    if (line.startsWith("#")) continue;
+    const [id, level] = line.split("\t");
+    if (id && level?.trim() === "IGNORE") ignored.add(id.trim());
+  }
+  return ignored;
+}
+
+/**
  * Converts a ZAP JSON report (`-J`) to SARIF 2.1.0: one rule per `pluginid`, one result per
- * alert instance (the instance's URL, or the site's when it has none).
+ * alert instance (the instance's URL, or the site's when it has none). Rules in `ignore` are
+ * left out: ZAP's report still lists alerts of IGNORE rules, but they are accepted findings.
  * @param {any} zapReport
+ * @param {Set<string>} [ignore] rule ids to leave out (ignoredZapRules)
  * @returns {any}
  */
-export function zapToSarif(zapReport) {
+export function zapToSarif(zapReport, ignore = new Set()) {
   /** @type {any[]} */
   const rules = [];
   /** @type {Map<string, number>} */
@@ -124,6 +143,7 @@ export function zapToSarif(zapReport) {
   for (const site of zapReport?.site ?? []) {
     for (const alert of site?.alerts ?? []) {
       const id = String(alert.pluginid);
+      if (ignore.has(id)) continue;
       const name = alert.name ?? alert.alert ?? id;
       if (!ruleIndex.has(id)) {
         ruleIndex.set(id, rules.length);
@@ -189,11 +209,12 @@ function main() {
     process.stdout.write(summaryMarkdown(reports, `${server}/${repo}/security/code-scanning`));
   } else if (command === "errors" && args.length === 1) {
     process.stdout.write(`${countByLevel(readJson(args[0])).error}\n`);
-  } else if (command === "from-zap" && args.length === 2) {
-    writeFileSync(args[1], `${JSON.stringify(zapToSarif(readJson(args[0])), null, 2)}\n`);
+  } else if (command === "from-zap" && (args.length === 2 || args.length === 3)) {
+    const ignore = args[2] ? ignoredZapRules(readFileSync(args[2], "utf8")) : new Set();
+    writeFileSync(args[1], `${JSON.stringify(zapToSarif(readJson(args[0]), ignore), null, 2)}\n`);
   } else {
     console.error(
-      "Usage: sarif.mjs summary <dir> | errors <file.sarif> | from-zap <in.json> <out.sarif>",
+      "Usage: sarif.mjs summary <dir> | errors <file.sarif> | from-zap <in.json> <out.sarif> [rules.tsv]",
     );
     process.exit(2);
   }
