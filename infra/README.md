@@ -8,7 +8,7 @@ Two environments, each with its own GCP project, Neon project, KMS key and secre
 | **prod**    | a GitHub release is **published** (not a pre-release), after CI passes | `prod`             |
 
 ```
-GitHub Actions (OIDC, no keys) ──► Terraform (infra/app) ──► build image ──► prisma migrate deploy ──► gcloud run deploy
+GitHub Actions (OIDC, no keys) ──► Terraform (infra/app) ──► build image ──► scan image ──► push image ──► prisma migrate deploy ──► gcloud run deploy
 
 Users ──HTTPS──► Cloud Run (scales to 0) ──TLS──► Neon Postgres (Free, scales to 0)
                       │
@@ -125,7 +125,8 @@ block a deploy when they fail), then `deploy-environment.yml` in the GitHub envi
    running in the matching GitHub environment can, so dev jobs can't reach prod. The repository is
    matched by its numeric id, so another repository that later takes over its name can't deploy.
 2. `terraform apply` on `infra/app`.
-3. Builds the `Dockerfile` and pushes `…/app:<commit sha>` to Artifact Registry.
+3. Builds the `Dockerfile`, scans the image with Trivy (`scripts/security-scan.sh image`) and, only
+   if the scan passes, pushes `…/app:<commit sha>` to Artifact Registry.
 4. `prisma migrate deploy` over Neon's direct (unpooled) connection. Migrations run before the new
    revision starts, so keep them backward compatible with the running version.
 5. `gcloud run deploy` with the new image. Terraform ignores the image after the first revision.

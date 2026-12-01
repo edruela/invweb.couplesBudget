@@ -119,8 +119,8 @@ GitHub Actions deploys it:
 | dev         | every push to `main`, after CI passes          |
 | prod        | a GitHub release is published, after CI passes |
 
-Deploys authenticate to Google Cloud with OIDC (no stored keys), apply Terraform, build the image,
-run the migrations and roll out the new revision. The one-time setup per environment (GCP
+Deploys authenticate to Google Cloud with OIDC (no stored keys), apply Terraform, build and scan the image
+(a failed scan stops the deploy), push it, run the migrations and roll out the new revision. The one-time setup per environment (GCP
 project, Neon, SES, GitHub settings, custom domain) is in [infra/README.md](infra/README.md).
 
 ## Built with
