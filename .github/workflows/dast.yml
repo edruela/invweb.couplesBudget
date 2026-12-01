@@ -1,0 +1,114 @@
+name: DAST
+
+# Scans the site OWASP ZAP can reach after every successful Deploy: a push to main deployed dev
+# (full scan: spider, passive and active), a release deployed prod (baseline: spider and passive
+# only, never an active attack). Unauthenticated, and it never sends email: the spider doesn't
+# submit forms (spider.postform=false) and .zap/context.context excludes the Auth.js email
+# sign-in and callbacks. Findings go only to code scanning (category zap-<environment>);
+# logs and the job summary show counts. Rule levels: .zap/rules.tsv (FAIL blocks).
+#
+# No GitHub `environment:` here, so prod's required reviewers never gate a scan.
+
+on:
+  workflow_run:
+    workflows: [Deploy]
+    types: [completed]
+
+permissions: {}
+
+# One scan per environment at a time; a newer deploy cancels the older scan. Deploy only runs
+# for push (dev) and release (prod), matching scripts/security/dast.mjs.
+concurrency:
+  group: dast-${{ github.event.workflow_run.event == 'release' && 'prod' || 'dev' }}
+  cancel-in-progress: true
+
+jobs:
+  zap:
+    if: github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Pick the target
+        id: target
+        env:
+          DEPLOY_EVENT: ${{ github.event.workflow_run.event }}
+        run: node scripts/security/dast.mjs "$DEPLOY_EVENT" >> "$GITHUB_OUTPUT"
+
+      - name: Scan with ZAP
+        id: zap
+        timeout-minutes: 25
+        env:
+          TARGET_URL: ${{ steps.target.outputs.url }}
+          SCAN: ${{ steps.target.outputs.scan }}
+        run: |
+          image=$(awk -v name=zaproxy '$1=="FROM" && $NF==name {print $2}' security/tools/Dockerfile)
+          script=zap-full-scan.py
+          if [ "$SCAN" = baseline ]; then script=zap-baseline.py; fi
+
+          # The image runs as user zap (uid 1000), the runner as 1001: give ZAP a writable dir.
+          wrk=$(mktemp -d)
+          cp .zap/rules.tsv .zap/context.context "$wrk/"
+          chmod 777 "$wrk"
+
+          # ZAP's own output lists every alert and URL, so it stays in a file; the log only
+          # gets the counts line. Exit codes: 0 pass, 1 FAIL, 2 WARN only, 3 other failure.
+          set +e
+          docker run --rm --network host -v "$wrk:/zap/wrk:rw" "$image" \
+            "$script" -t "$TARGET_URL" -c rules.tsv -n context.context -J zap.json -m 5 \
+            -z "-config spider.postform=false -config scanner.threadPerHost=1 -config scanner.delayInMs=300 -config scanner.maxScanDurationInMins=15" \
+            > "$wrk/zap.log" 2>&1
+          code=$?
+          set -e
+          echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+          echo "ZAP ($script) exited with $code"
+          grep -E '^FAIL-NEW: [0-9]+' "$wrk/zap.log" || true
+          if [ "$code" -ge 3 ]; then
+            # Startup or script errors only: skip alert lines and their indented URLs.
+            grep -vE '^(PASS|WARN|FAIL|INFO|IGNORE)|^[[:space:]]' "$wrk/zap.log" | tail -n 20 || true
+          fi
+
+          mkdir -p .security-reports
+          if [ -f "$wrk/zap.json" ]; then cp "$wrk/zap.json" .security-reports/zap.json; fi
+
+      - name: Convert to SARIF
+        if: always() && hashFiles('.security-reports/zap.json') != ''
+        run: node scripts/security/sarif.mjs from-zap .security-reports/zap.json .security-reports/zap.sarif
+
+      - name: Summary
+        if: always() && hashFiles('.security-reports/zap.sarif') != ''
+        run: node scripts/security/sarif.mjs summary .security-reports >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('.security-reports/zap.sarif') != ''
+        continue-on-error: true
+        with:
+          sarif_file: .security-reports/zap.sarif
+          category: zap-${{ steps.target.outputs.environment }}
+          # workflow_run runs on the default branch; tie the results to the deployed commit.
+          ref: refs/heads/${{ github.event.repository.default_branch }}
+          sha: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Fail on ZAP FAIL rules
+        if: always()
+        env:
+          ZAP_EXIT: ${{ steps.zap.outputs.exit-code }}
+          ENVIRONMENT: ${{ steps.target.outputs.environment }}
+        run: |
+          case "$ZAP_EXIT" in
+            0 | 2) echo "ZAP passed (exit $ZAP_EXIT)." ;;
+            1) echo "::error::ZAP found FAIL-level alerts; see the Security tab (category zap-$ENVIRONMENT)." && exit 1 ;;
+            *) echo "::error::ZAP did not finish (exit ${ZAP_EXIT:-none})." && exit 1 ;;
+          esac

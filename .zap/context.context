@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  ZAP context for .github/workflows/dast.yml (and a local scan against npm run dev).
+  In scope: the dev and prod sites and localhost:3000. Excluded, so a scan never sends a sign-in
+  email or uses a magic link: the Auth.js email sign-in and its callbacks. The spider also runs
+  with spider.postform=false, so it never submits the /signin form (a server action).
+-->
+<configuration>
+    <context>
+        <name>couples-budget</name>
+        <desc>Couples Budget web app (unauthenticated)</desc>
+        <inscope>true</inscope>
+        <incregexes>https://couplesbudget-dev\.invweb\.net(/.*)?</incregexes>
+        <incregexes>https://couplesbudget\.invweb\.net(/.*)?</incregexes>
+        <incregexes>http://localhost:3000(/.*)?</incregexes>
+        <excregexes>.*/api/auth/signin/nodemailer.*</excregexes>
+        <excregexes>.*/api/auth/callback/.*</excregexes>
+    </context>
+</configuration>
