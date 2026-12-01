@@ -79,7 +79,7 @@ export function parseAmount(raw: string, options: ParseAmountOptions): ParseAmou
   if (roundUp) minor += 1n;
   if (minor > BigInt(Number.MAX_SAFE_INTEGER)) return { ok: false, reason: "not_a_number" };
 
-  // nosemgrep: cb-float-money -- minor is a whole BigInt below MAX_SAFE_INTEGER, so Number() is exact.
+  // nosemgrep: cb-float-money -- minor is a whole BigInt below MAX_SAFE_INTEGER, so Number() is exact (review 2027-05-30)
   const value = Number(minor);
   return { ok: true, minor: negative && value !== 0 ? -value : value };
 }

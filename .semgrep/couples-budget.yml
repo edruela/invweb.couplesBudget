@@ -1,7 +1,7 @@
 # Project rules for Semgrep, run by scripts/security-scan.sh (check "code") with the registry
 # rulesets. Every rule is ERROR, so a finding blocks the pipeline. Test cases live in
 # couples-budget.ts next to this file: semgrep --test .semgrep/
-# A false positive gets `// nosemgrep: <rule-id> -- <reason>` on the line above it.
+# A false positive gets `// nosemgrep: <rule-id> -- <reason> (review YYYY-MM-DD)` on the line above it.
 rules:
   - id: cb-raw-sql-unsafe
     languages: [typescript, javascript]

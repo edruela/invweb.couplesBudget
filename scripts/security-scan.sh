@@ -89,15 +89,28 @@ check() {
 }
 
 # Semgrep honours any suppression comment, even a bare one, so enforce the exception policy
-# here: every one must name the rule and give a reason ("<rule-id> -- <reason>" after the
-# marker, see .semgrep/couples-budget.yml). Prints file:line of each offender (code locations,
-# not findings). The marker is spelled in two halves so this file doesn't match itself.
+# here: every one must name the rule, give a reason and a review date
+# ("<rule-id> -- <reason> (review YYYY-MM-DD)" after the marker, see .semgrep/couples-budget.yml).
+# Prints file:line of each offender (code locations, not findings). grep exiting 1 means no
+# match; 2 means it couldn't search (for example a missing folder), which blocks. The marker is
+# spelled in two halves so this file doesn't match itself.
 check_suppressions() {
-  local marker="no""sem" offenders
-  offenders="$(grep -rnIiE "\\b${marker}(grep)?\\b" src prisma scripts |
-    grep -viE "\\b${marker}grep: [^ ,]+(, ?[^ ,]+)* -- [^ ]" || true)"
+  local marker="no""sem" found offenders rc=0
+  found="$(grep -rnIiE "\\b${marker}(grep)?\\b" src prisma scripts)" || rc=$?
+  if [[ $rc -gt 1 ]]; then
+    echo "Could not search for suppressions (grep exit $rc)."
+    return 1
+  fi
+  [[ -n "$found" ]] || return 0
+  rc=0
+  offenders="$(printf '%s\n' "$found" |
+    grep -viE "\\b${marker}grep: [^ ,]+(, ?[^ ,]+)* -- [^ ].* \\(review [0-9]{4}-[0-9]{2}-[0-9]{2}\\)")" || rc=$?
+  if [[ $rc -gt 1 ]]; then
+    echo "Could not check the suppressions (grep exit $rc)."
+    return 1
+  fi
   if [[ -n "$offenders" ]]; then
-    echo "Suppressions without a rule id and reason (expected '${marker}grep: <rule-id> -- <reason>'):"
+    echo "Suppressions without a rule id, reason and review date (expected '${marker}grep: <rule-id> -- <reason> (review YYYY-MM-DD)'):"
     echo "$offenders" | cut -d: -f1,2
     return 1
   fi

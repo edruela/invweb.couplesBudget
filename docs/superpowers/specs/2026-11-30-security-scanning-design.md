@@ -110,7 +110,7 @@ cancels a running scan and starts a fresh one, so results never mix two versions
 ### Exceptions
 
 One file per tool, each entry with a reason and a review date in a comment:
-`.trivyignore.yaml`, `.gitleaksignore`, `nosemgrep: <rule-id> -- <reason>` comments in code,
+`.trivyignore.yaml`, `.gitleaksignore`, `nosemgrep: <rule-id> -- <reason> (review YYYY-MM-DD)` comments in code,
 `.zap/rules.tsv`. Adding an exception is a reviewed change like any other.
 
 Gitleaks policy: the history scan before this design found no real secrets; values that only

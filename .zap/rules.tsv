@@ -1,11 +1,13 @@
 # ZAP rule levels for the packaged scans (zap-full-scan.py / zap-baseline.py -c rules.tsv).
 # Columns (tab separated): rule id, FAIL | WARN | IGNORE, why. Rules not listed WARN.
 # FAIL blocks the DAST workflow. To accept a finding, set the rule to WARN or IGNORE and say why.
+# An IGNORE line ends its reason with "(review YYYY-MM-DD)", inside the third column: never add a
+# fourth column, ZAP rejects the file.
 6	FAIL	Path Traversal: could read files outside the app
 7	FAIL	Remote File Inclusion: could make the server load attacker-controlled content
 40012	FAIL	Cross Site Scripting (Reflected): runs script in a partner's session
 40014	FAIL	Cross Site Scripting (Persistent): stored script runs for the other partner
-40026	IGNORE	Cross Site Scripting (DOM Based): off because it drives a real browser that clicks buttons and submits forms, such as the /signin form, which could send a sign-in email
+40026	IGNORE	Cross Site Scripting (DOM Based): off because it drives a real browser that clicks buttons and submits forms, such as the /signin form, which could send a sign-in email (review 2027-05-30)
 40018	FAIL	SQL Injection: reads or changes family data across tenants
 40022	FAIL	SQL Injection - PostgreSQL (Time Based): our database is PostgreSQL
 90019	FAIL	Server Side Code Injection: remote code execution on the server

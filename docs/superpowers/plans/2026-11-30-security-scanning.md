@@ -28,7 +28,7 @@ for job summaries, convert ZAP's JSON report to SARIF, and map a deploy to its D
 - Permissions: `contents: read`; `security-events: write` and `actions: read` only on scanning jobs; no `issues: write`.
 - DAST never sends email: ZAP spider `postform` off; excluded `/api/auth/signin/nodemailer`, `/api/auth/callback/*`. No active scan, test account or authenticated scan on prod.
 - DAST targets: dev `https://couplesbudget-dev.invweb.net` (full scan), prod `https://couplesbudget.invweb.net` (baseline). One scanner thread, 30-minute timeout.
-- Exceptions: `.trivyignore.yaml` (each with `statement` and `expired_at`), `.gitleaksignore` (comment with reason and `review: YYYY-MM-DD` above each line), `// nosemgrep: <rule-id> -- <reason>`, `.zap/rules.tsv` (reason in the third column).
+- Exceptions: `.trivyignore.yaml` (each with `statement` and `expired_at`), `.gitleaksignore` (comment with reason and `review: YYYY-MM-DD` above each line), `// nosemgrep: <rule-id> -- <reason> (review YYYY-MM-DD)`, `.zap/rules.tsv` (reason in the third column; `IGNORE` lines also end it with `(review YYYY-MM-DD)`).
 - Reports go to `.security-reports/` (gitignored, and in `.dockerignore`).
 - If Gitleaks finds a real credential: stop and ask the owner. Never rewrite history or force-push.
 

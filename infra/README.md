@@ -251,10 +251,13 @@ An exception is a reviewed change like any other. One place per tool:
 - **Gitleaks**: the finding's fingerprint (`commit:file:rule-id:line`) on its own line in
   `.gitleaksignore`, with a comment above it giving the reason and a review date
   (`review: YYYY-MM-DD`).
-- **Semgrep**: `// nosemgrep: <rule-id> -- <reason>` on the line above the finding. The scan
-  blocks on any suppression comment without a rule id and a reason.
+- **Semgrep**: `// nosemgrep: <rule-id> -- <reason> (review YYYY-MM-DD)` on the line above the
+  finding (several rule ids are separated by commas). The scan blocks on any suppression comment
+  without a rule id, a reason and a review date.
 - **ZAP**: set the rule to `WARN` or `IGNORE` in `.zap/rules.tsv` (tab separated: rule id, level,
-  reason) and give the reason in the third column.
+  reason) and give the reason in the third column. An `IGNORE` line also ends its reason with a
+  review date, `(review YYYY-MM-DD)`, inside the third column: ZAP rejects a line with more
+  than three columns.
 
 The three nodemailer exceptions in `.trivyignore.yaml` expire on 2027-01-31. They rely on the
 sign-in email check at the provider: the Nodemailer provider's `normalizeIdentifier` is
