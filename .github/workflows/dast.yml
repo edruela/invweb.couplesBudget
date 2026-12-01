@@ -52,6 +52,9 @@ jobs:
         id: target
         env:
           DEPLOY_EVENT: ${{ github.event.workflow_run.event }}
+          # Optional repository variables, for when an environment's domain changes.
+          DAST_DEV_URL: ${{ vars.DAST_DEV_URL }}
+          DAST_PROD_URL: ${{ vars.DAST_PROD_URL }}
         run: node scripts/security/dast.mjs "$DEPLOY_EVENT" >> "$GITHUB_OUTPUT"
 
       - name: Scan with ZAP
@@ -61,13 +64,16 @@ jobs:
           TARGET_URL: ${{ steps.target.outputs.url }}
           SCAN: ${{ steps.target.outputs.scan }}
           ENVIRONMENT: ${{ steps.target.outputs.environment }}
+          DAST_PROD_URL: ${{ vars.DAST_PROD_URL }}
         run: |
           # A full (active) scan is opt-in and never runs against prod: refused when the
-          # environment is prod or the URL is the prod host (any case, trailing slash ignored).
+          # environment is prod or the URL is a prod host (any case, trailing slash ignored).
+          lower() { printf '%s' "${1%/}" | tr '[:upper:]' '[:lower:]'; }
           case "$SCAN" in
             full)
-              target=$(printf '%s' "${TARGET_URL%/}" | tr '[:upper:]' '[:lower:]')
-              if [ "$ENVIRONMENT" = "prod" ] || [ "$target" = "https://couplesbudget.invweb.net" ]; then
+              target=$(lower "$TARGET_URL")
+              if [ "$ENVIRONMENT" = "prod" ] || [ "$target" = "https://couplesbudget.invweb.net" ] ||
+                { [ -n "$DAST_PROD_URL" ] && [ "$target" = "$(lower "$DAST_PROD_URL")" ]; }; then
                 echo "::error::Refusing a full (active) scan of prod."
                 echo "exit-code=3" >> "$GITHUB_OUTPUT"
                 exit 3
@@ -86,6 +92,11 @@ jobs:
           # The image runs as user zap (uid 1000), the runner as 1001: give ZAP a writable dir.
           wrk=$(mktemp -d)
           cp .zap/rules.tsv .zap/context.context "$wrk/"
+          # A target set through DAST_DEV_URL / DAST_PROD_URL (an https origin, checked by
+          # dast.mjs) is added to the context's scope; the exclusions stay as they are.
+          origin_re=$(printf '%s' "$TARGET_URL" | sed 's/[.]/\\\\./g')
+          sed -i "0,/<excregexes>/s|<excregexes>|<incregexes>${origin_re}(/.*)?</incregexes>\n        <excregexes>|" \
+            "$wrk/context.context"
           chmod 777 "$wrk"
 
           # ZAP's own output lists every alert and URL, so it stays in a file; the log only

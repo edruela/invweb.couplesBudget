@@ -25,6 +25,32 @@ describe("dastTarget", () => {
   it("refuses any other event", () => {
     expect(() => dastTarget("pull_request")).toThrow();
   });
+
+  it("scans the URL set in DAST_DEV_URL / DAST_PROD_URL when a domain changes", () => {
+    const env = {
+      DAST_DEV_URL: "https://dev-app-abc.a.run.app/",
+      DAST_PROD_URL: "https://budget.example.org",
+    };
+    expect(dastTarget("push", env)).toEqual({
+      environment: "dev",
+      url: "https://dev-app-abc.a.run.app",
+      scan: "full",
+    });
+    expect(dastTarget("release", env)).toEqual({
+      environment: "prod",
+      url: "https://budget.example.org",
+      scan: "baseline",
+    });
+  });
+
+  it("ignores an empty override and refuses one that isn't an https origin", () => {
+    expect(dastTarget("push", { DAST_DEV_URL: "" }).url).toBe(
+      "https://couplesbudget-dev.invweb.net",
+    );
+    expect(() => dastTarget("push", { DAST_DEV_URL: "http://dev.example.org" })).toThrow();
+    expect(() => dastTarget("push", { DAST_DEV_URL: "https://dev.example.org/path" })).toThrow();
+    expect(() => dastTarget("release", { DAST_PROD_URL: "not a url" })).toThrow();
+  });
 });
 
 describe("CLI", () => {

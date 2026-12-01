@@ -209,6 +209,12 @@ The registry rulesets aren't pinned: they are downloaded on every run, so a new 
 rule can block a pull request without any change here. Fix the code, or add a `nosemgrep`
 exception with its reason and review date.
 
+ZAP scans `https://couplesbudget-dev.invweb.net` and `https://couplesbudget.invweb.net`
+(`scripts/security/dast.mjs`). If an environment's domain changes, or it has none and serves its
+`run.app` URL, set the repository variable `DAST_DEV_URL` or `DAST_PROD_URL` to that https origin
+(**Settings → Secrets and variables → Actions → Variables**); the scan adds it to ZAP's scope, and
+a full scan is still refused for prod and for any URL equal to `DAST_PROD_URL`.
+
 ZAP never sends email, because it never sends a POST: the spider doesn't submit forms
 (`spider.postform=false`), the DOM XSS rule 40026 is off in `.zap/rules.tsv` (it drives a browser
 that clicks buttons and can submit the sign-in form), and no AJAX spider runs. The exclusions in
