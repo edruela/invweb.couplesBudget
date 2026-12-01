@@ -1,7 +1,7 @@
 # Production image for Cloud Run (infra/README.md).
 # Build: docker build -t couples-budget .
 
-FROM node:24-bookworm-slim AS deps
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS deps
 WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 COPY prisma ./prisma
@@ -9,7 +9,7 @@ COPY prisma.config.ts ./
 COPY scripts ./scripts
 RUN npm ci
 
-FROM node:24-bookworm-slim AS build
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS build
 WORKDIR /app
 ENV NEXT_TELEMETRY_DISABLED=1
 COPY --from=deps /app/node_modules ./node_modules
@@ -19,12 +19,19 @@ COPY . .
 RUN npx prisma generate && \
     DATABASE_URL="postgresql://build:build@localhost:5432/build" npm run build
 
-FROM node:24-bookworm-slim AS runtime
+FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=8080 \
     HOSTNAME=0.0.0.0
+# Take the latest Debian security fixes, and drop npm, npx and corepack: the runtime only runs
+# `node server.js` (migrations run on the deploy runner), so they would only add vulnerabilities.
+RUN apt-get update && \
+    apt-get upgrade -y --no-install-recommends && \
+    rm -rf /var/lib/apt/lists/* && \
+    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build --chown=node:node /app/.next/standalone ./
 COPY --from=build --chown=node:node /app/.next/static ./.next/static
 USER node

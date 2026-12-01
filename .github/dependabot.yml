@@ -22,3 +22,9 @@ updates:
     directory: /security/tools
     schedule:
       interval: weekly
+
+  # The pinned Node base image of the app (Dockerfile).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly
