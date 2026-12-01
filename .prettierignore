@@ -10,4 +10,5 @@ package-lock.json
 CLAUDE.md
 KICKOFF.md
 .claude
+.semgrep
 **/.terraform

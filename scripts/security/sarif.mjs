@@ -28,9 +28,20 @@ function ruleOf(run, result) {
 }
 
 /**
+ * True when a result was suppressed and the suppression stands, for example a Semgrep
+ * in-source suppression comment (Semgrep keeps those results with `suppressions: [{ kind: "inSource" }]`). Per SARIF,
+ * a suppression without a status is accepted; `underReview` and `rejected` ones don't count.
+ * @param {any} result
+ */
+function isSuppressed(result) {
+  const list = Array.isArray(result?.suppressions) ? result.suppressions : [];
+  return list.some((/** @type {any} */ s) => !s?.status || s.status === "accepted");
+}
+
+/**
  * Counts a SARIF log's results per level. A result without `level` takes its rule's
  * `defaultConfiguration.level`, then the SARIF default `warning`; `none` and unknown levels are
- * not counted.
+ * not counted, and neither are suppressed results.
  * @param {any} sarif
  * @returns {Counts}
  */
@@ -39,6 +50,7 @@ export function countByLevel(sarif) {
   const counts = { error: 0, warning: 0, note: 0 };
   for (const run of sarif?.runs ?? []) {
     for (const result of run?.results ?? []) {
+      if (isSuppressed(result)) continue;
       const level = result?.level ?? ruleOf(run, result)?.defaultConfiguration?.level ?? "warning";
       if (LEVELS.includes(level)) counts[/** @type {keyof Counts} */ (level)] += 1;
     }

@@ -23,7 +23,9 @@ function fakeKms() {
   };
   const open = (blob: Uint8Array, aad: Buffer) => {
     const raw = Buffer.from(blob);
-    const decipher = createDecipheriv("aes-256-gcm", master, raw.subarray(0, 12));
+    const decipher = createDecipheriv("aes-256-gcm", master, raw.subarray(0, 12), {
+      authTagLength: 16,
+    });
     decipher.setAAD(aad);
     decipher.setAuthTag(raw.subarray(raw.length - 16));
     return new Uint8Array(
