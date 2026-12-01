@@ -57,6 +57,22 @@ describe("countByLevel", () => {
     };
     expect(countByLevel(sarif)).toEqual({ error: 1, warning: 0, note: 1 });
   });
+
+  it("skips results suppressed in source (nosemgrep) but counts rejected suppressions", () => {
+    const sarif = {
+      runs: [
+        {
+          results: [
+            { level: "error", suppressions: [{ kind: "inSource" }] },
+            { level: "error", suppressions: [{ kind: "external", status: "accepted" }] },
+            { level: "error", suppressions: [{ kind: "external", status: "rejected" }] },
+            { level: "error", suppressions: [] },
+          ],
+        },
+      ],
+    };
+    expect(countByLevel(sarif)).toEqual({ error: 2, warning: 0, note: 0 });
+  });
 });
 
 describe("summaryMarkdown", () => {

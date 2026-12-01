@@ -88,8 +88,20 @@ check() {
   fi
 }
 
+# Project rules (.semgrep/) plus registry rulesets. Only the rules are downloaded from
+# semgrep.dev; --metrics=off keeps the code and any usage data on this machine. (p/nextjs
+# exists in the registry but has no rules yet, so it isn't listed.) Blocks on ERROR findings;
+# results silenced with `// nosemgrep: <rule-id> -- <reason>` stay in the SARIF as suppressed
+# and don't count. Project rule IDs show up prefixed with "semgrep." (the config's folder).
 check_code() {
-  echo "code: not configured"
+  local image errors
+  image="$(image_for semgrep)" || return 1
+  rm -f "$REPORTS/semgrep.sarif"
+  "${DOCKER_RUN[@]}" "$image" semgrep scan --metrics=off --disable-version-check --quiet \
+    --config .semgrep/couples-budget.yml --config p/typescript --config p/react --config p/nodejs \
+    --sarif --output /reports/semgrep.sarif src prisma scripts >/dev/null || return 1
+  errors="$(node scripts/security/sarif.mjs errors "$REPORTS/semgrep.sarif")" || return 1
+  [[ "$errors" -eq 0 ]]
 }
 
 check_deps() {

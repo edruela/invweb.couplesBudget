@@ -1,0 +1,127 @@
+# Project rules for Semgrep, run by scripts/security-scan.sh (check "code") with the registry
+# rulesets. Every rule is ERROR, so a finding blocks the pipeline. Test cases live in
+# couples-budget.ts next to this file: semgrep --test .semgrep/
+# A false positive gets `// nosemgrep: <rule-id> -- <reason>` on the line above it.
+rules:
+  - id: cb-raw-sql-unsafe
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      $METHOD builds SQL from a string, so a value inside it can change the query (SQL
+      injection). Use the tagged template $queryRaw`...${value}` or $executeRaw`...`, which
+      sends values as parameters, or pass values as extra arguments after a constant query.
+    metadata:
+      category: security
+      cwe: "CWE-89: Improper Neutralization of Special Elements used in an SQL Command"
+    patterns:
+      - pattern-either:
+          - pattern: $DB.$METHOD($QUERY, ...)
+          - pattern: $METHOD($QUERY, ...)
+      - metavariable-regex:
+          metavariable: $METHOD
+          regex: ^\$(queryRawUnsafe|executeRawUnsafe)$
+      # A constant query with values passed as parameters is safe.
+      - metavariable-pattern:
+          metavariable: $QUERY
+          patterns:
+            - pattern-not: '"..."'
+            # A template literal without ${...} is constant too.
+            - pattern-not-regex: ^`[^`$]*`$
+
+  - id: cb-open-redirect
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      A redirect goes to a destination that comes from the request (search params, form data
+      or headers), so a link could send people to another site. Pass it through
+      safeCallbackUrl() (src/lib/safe-redirect.ts) first.
+    metadata:
+      category: security
+      cwe: "CWE-601: URL Redirection to Untrusted Site ('Open Redirect')"
+    mode: taint
+    pattern-sources:
+      - pattern: searchParams
+      - pattern: $X.searchParams
+      - pattern: $REQ.headers.get(...)
+      - patterns:
+          - pattern: $FORM.get(...)
+          - metavariable-regex:
+              metavariable: $FORM
+              regex: (?i)^(form|formdata|data|fd|body)$
+    pattern-sanitizers:
+      - pattern: safeCallbackUrl(...)
+      - pattern: returnPathFrom(...)
+      # Encoded into a query parameter, a value can't change where the redirect goes.
+      - pattern: encodeURIComponent(...)
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: redirect($TO, ...)
+              - pattern: permanentRedirect($TO, ...)
+              - pattern: NextResponse.redirect($TO, ...)
+              - pattern: Response.redirect($TO, ...)
+          - focus-metavariable: $TO
+      - patterns:
+          - pattern-either:
+              - pattern: "signIn(..., {..., redirectTo: $TO, ...}, ...)"
+              - pattern: "signOut({..., redirectTo: $TO, ...})"
+          - focus-metavariable: $TO
+
+  - id: cb-log-secret
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      This log line includes $X, which looks like a secret (key material, passphrase, token or
+      password). Logs are kept and read by others: log a description or a count instead.
+    metadata:
+      category: security
+      cwe: "CWE-532: Insertion of Sensitive Information into Log File"
+    patterns:
+      - pattern-either:
+          - pattern: console.$LOG(..., $X, ...)
+          - pattern: "console.$LOG(..., {..., $X: $V, ...}, ...)"
+          - pattern: "console.$LOG(..., {..., $K: $X, ...}, ...)"
+      - metavariable-regex:
+          metavariable: $LOG
+          regex: ^(log|info|warn|error|debug|trace|dir|table)$
+      # Identifiers and property paths only: a string literal that mentions a passphrase is fine.
+      - metavariable-regex:
+          metavariable: $X
+          regex: (?i)^[\w$.]*(prf|passphrase|password|secret|token|familykey|datakey|privatekey|wrappingkey|wrappedkey|masterkey|apikey|credential|cookie)[\w$]*$
+
+  - id: cb-math-random-server
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Math.random() is predictable, so it must not make tokens, ids, keys or salts on the
+      server. Use crypto.randomUUID() or crypto.getRandomValues() / randomBytes().
+    metadata:
+      category: security
+      cwe: "CWE-338: Use of Cryptographically Weak Pseudo-Random Number Generator (PRNG)"
+    paths:
+      include:
+        - /src/server/**
+    pattern: Math.random()
+
+  - id: cb-float-money
+    languages: [typescript, javascript]
+    severity: ERROR
+    message: >-
+      Money is stored as integer hundredths and never as a float. Parse amounts with
+      parseAmount() (src/domain/money.ts) instead of parseFloat() or Number(), which accept and
+      return fractions.
+    metadata:
+      category: correctness
+    paths:
+      include:
+        - /src/domain/**
+      exclude:
+        - "*.test.ts"
+    patterns:
+      - pattern-either:
+          - pattern: parseFloat($A)
+          - pattern: Number.parseFloat($A)
+          - pattern: Number($A)
+      # Counting a boolean (true = 1) is not money.
+      - pattern-not: Number($L === $R)
+      - pattern-not: Number($L !== $R)

@@ -80,5 +80,7 @@ export default defineConfig([
     "test-results/**",
     "scripts/**",
     ".claude/**",
+    // Semgrep rule test cases: deliberately bad code, never compiled or shipped.
+    ".semgrep/**",
   ]),
 ]);
