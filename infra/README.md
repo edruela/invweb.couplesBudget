@@ -185,9 +185,13 @@ Later deploys keep the mapping: it follows the service, not a revision.
   `src/lib/content-security-policy.ts`): scripts run only with a fresh per-request nonce plus
   `'strict-dynamic'`, never `'unsafe-inline'`, and framing, plugins, `<base>` and form targets
   are locked down. `'unsafe-eval'` is added only under `next dev`, and
-  `upgrade-insecure-requests` only when `AUTH_URL` is https. Styles allow `'unsafe-inline'`
-  because React renders `style` props (next/image, the board's drag transforms) as attributes,
-  which can't carry a nonce. The nonce makes every page render dynamically.
+  `upgrade-insecure-requests` only when `AUTH_URL` is https. In production, styles come only
+  from stylesheets and `<style>` elements with the nonce, never `'unsafe-inline'`, so
+  server-rendered `style` props are blocked: don't use them (styles set later from script, like
+  the board's drag transforms, still work). Use `StaticImage` (`src/components/StaticImage.tsx`)
+  instead of `next/image`, which renders an inline style. Under `next dev`, styles allow
+  `'unsafe-inline'` for hot reload. `e2e/security-headers.spec.ts` checks the policy and that
+  pages run without violations. The nonce makes every page render dynamically.
 
 ## Security checks
 
@@ -266,7 +270,10 @@ An exception is a reviewed change like any other. One place per tool:
 - **ZAP**: set the rule to `WARN` or `IGNORE` in `.zap/rules.tsv` (tab separated: rule id, level,
   reason) and give the reason in the third column. An `IGNORE` line also ends its reason with a
   review date, `(review YYYY-MM-DD)`, inside the third column: ZAP rejects a line with more
-  than three columns.
+  than three columns. `IGNORE` is for findings the app can't fix or that don't apply: they stop
+  reaching code scanning (the SARIF conversion leaves them out), while `WARN` findings still
+  show there. Accepted so far: 40025 Proxy Disclosure (Cloud Run's load balancer), 10202 Absence
+  of Anti-CSRF Tokens (server actions check the request's Origin) and 40026 DOM XSS (see above).
 
 The three nodemailer exceptions in `.trivyignore.yaml` expire on 2027-01-31. They rely on the
 sign-in email check at the provider: the Nodemailer provider's `normalizeIdentifier` is

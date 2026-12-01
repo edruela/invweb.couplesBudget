@@ -28,6 +28,16 @@ describe("contentSecurityPolicy", () => {
     );
   });
 
+  it("only allows style elements carrying the request's nonce, and no style attributes, in production", () => {
+    expect(directive(production, "style-src")).toBe("style-src 'self' 'nonce-abc123'");
+  });
+
+  it("allows inline styles only in development, where Next injects them for hot reload", () => {
+    const dev = contentSecurityPolicy({ nonce: "n", development: true, https: false });
+    // No nonce here: a nonce makes browsers ignore 'unsafe-inline'.
+    expect(directive(dev, "style-src")).toBe("style-src 'self' 'unsafe-inline'");
+  });
+
   it("locks down framing, plugins, base and form targets", () => {
     expect(directive(production, "default-src")).toBe("default-src 'self'");
     expect(directive(production, "frame-ancestors")).toBe("frame-ancestors 'none'");

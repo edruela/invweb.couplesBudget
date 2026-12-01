@@ -1,6 +1,7 @@
 "use client";
 
-import Image, { type StaticImageData } from "next/image";
+import type { StaticImageData } from "next/image";
+import { StaticImage } from "@/components/StaticImage";
 import { useState } from "react";
 import { buttonClass } from "@/components/ui";
 
@@ -28,7 +29,7 @@ export function WalkthroughPlayer({
     <figure className="flex flex-col items-center gap-3">
       <div className="w-full overflow-hidden rounded-2xl border border-line bg-white shadow-sm">
         {playing ? (
-          <Image
+          <StaticImage
             src={gif}
             alt={gifAlt}
             unoptimized
@@ -36,7 +37,7 @@ export function WalkthroughPlayer({
             sizes="(min-width: 1024px) 960px, 100vw"
           />
         ) : (
-          <Image
+          <StaticImage
             src={poster}
             alt={posterAlt}
             unoptimized

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterAll, describe, expect, it } from "vitest";
-import { countByLevel, summaryMarkdown, zapToSarif } from "./sarif.mjs";
+import { countByLevel, ignoredZapRules, summaryMarkdown, zapToSarif } from "./sarif.mjs";
 
 const cli = fileURLToPath(new URL("./sarif.mjs", import.meta.url));
 
@@ -177,10 +177,39 @@ describe("zapToSarif", () => {
     ]);
   });
 
+  it("leaves out the rules it is told to ignore", () => {
+    const filtered = zapToSarif(zapReport, new Set(["10038"]));
+    expect(filtered.runs[0].tool.driver.rules).toEqual([]);
+    expect(filtered.runs[0].results).toEqual([]);
+  });
+
   it("handles a report without sites", () => {
     const empty = zapToSarif({});
     expect(empty.runs[0].results).toEqual([]);
     expect(countByLevel(empty)).toEqual({ error: 0, warning: 0, note: 0 });
+  });
+});
+
+describe("ignoredZapRules", () => {
+  it("reads the IGNORE rule ids from a rules.tsv, skipping comments and other levels", () => {
+    const tsv = [
+      "# 40025\tIGNORE\tin a comment",
+      "6\tFAIL\tPath Traversal",
+      "40025\tIGNORE\tProxy Disclosure: the host's load balancer (review 2027-06-01)",
+      "10202\tIGNORE\tAnti-CSRF (review 2027-06-01)",
+      "10055\tWARN\tCSP",
+      "",
+    ].join("\n");
+    expect([...ignoredZapRules(tsv)].sort()).toEqual(["10202", "40025"]);
+  });
+
+  it("covers the accepted findings in the repository's rules file", () => {
+    const tsv = readFileSync(
+      fileURLToPath(new URL("../../.zap/rules.tsv", import.meta.url)),
+      "utf8",
+    );
+    const ignored = ignoredZapRules(tsv);
+    for (const id of ["40025", "10202", "40026"]) expect(ignored.has(id)).toBe(true);
   });
 });
 
@@ -230,5 +259,15 @@ describe("CLI", () => {
       warning: 2,
       note: 0,
     });
+  });
+
+  it("from-zap leaves out the IGNORE rules of a rules.tsv", () => {
+    const input = join(dir, "zap.json");
+    const rules = join(dir, "rules.tsv");
+    const output = join(dir, "zap-ignored.sarif.out");
+    writeFileSync(input, JSON.stringify(zapReport));
+    writeFileSync(rules, "10038\tIGNORE\taccepted (review 2027-06-01)\n");
+    execFileSync("node", [cli, "from-zap", input, output, rules]);
+    expect(JSON.parse(readFileSync(output, "utf8")).runs[0].results).toEqual([]);
   });
 });
