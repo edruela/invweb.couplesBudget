@@ -30,6 +30,7 @@ Keep these working and listed here as you add them:
 - `npm run db:down` – stop Postgres; `npm run db:deploy` – apply migrations without prompting (CI)
 - `npm run format` / `npm run format:check` – Prettier
 - `npm run docs:screenshots` – regenerate the README screenshots and walkthrough GIF, then copy the landing page's images to `src/assets/landing/` (production build + Playwright; needs `npm run db:up`)
+- `npm run security` – security scans in Docker (needs Docker): Trivy on npm dependencies and Terraform, Gitleaks over the git history; Semgrep is being added. Reports go to `.security-reports/`
 - `scripts/set-database-url.sh [dev|prod]` – store a Neon connection string as a deploy environment's `DATABASE_URL` secret
 - Deployment (Cloud Run + Neon, Terraform in `infra/`): pushes to `main` deploy to dev, published releases to prod. See `infra/README.md`.
 

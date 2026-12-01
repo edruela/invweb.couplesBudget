@@ -176,6 +176,8 @@ Later deploys keep the mapping: it follows the service, not a revision.
   `DATABASE_URL` secret and deploy again. Family
   data is encrypted before it reaches the database (`docs/encryption.md`), so the database alone
   reveals nothing readable.
+- `package.json` overrides `effect` under `@prisma/config` to a patched version. Remove that
+  override once Prisma ships a release with a fixed `effect`.
 - The app sends HSTS, `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy
   (`next.config.ts`).
 

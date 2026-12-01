@@ -102,6 +102,7 @@ providers (Google Cloud KMS, AWS KMS) are described in [docs/key-providers.md](d
 | `npm test`                                | Unit tests (`*.test.ts`) and database tests (`*.int.test.ts`; needs `db:up`)                                                               |
 | `npm run test:e2e`                        | Playwright end-to-end tests, desktop and mobile                                                                                            |
 | `npm run docs:screenshots`                | Regenerate the screenshots and walkthrough in this README and copy the ones the landing page uses to `src/assets/landing/` (needs `db:up`) |
+| `npm run security`                        | Security scans in Docker: Trivy on npm dependencies and Terraform, Gitleaks over the git history; reports in `.security-reports/`          |
 | `scripts/set-database-url.sh [dev\|prod]` | Store a Neon connection string as a deploy environment's `DATABASE_URL` secret                                                             |
 
 Every pull request runs lint, format, typecheck, the unit and database tests, a production build
