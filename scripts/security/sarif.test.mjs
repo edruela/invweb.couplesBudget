@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import { countByLevel, summaryMarkdown, zapToSarif } from "./sarif.mjs";
 
 const cli = fileURLToPath(new URL("./sarif.mjs", import.meta.url));
@@ -30,6 +30,25 @@ describe("countByLevel", () => {
 
   it("returns zeros for empty runs", () => {
     expect(countByLevel({ version: "2.1.0", runs: [] })).toEqual({ error: 0, warning: 0, note: 0 });
+  });
+
+  it("uses the rule's default level when a result has none", () => {
+    const sarif = {
+      runs: [
+        {
+          tool: {
+            driver: {
+              rules: [
+                { id: "warn-rule" },
+                { id: "err-rule", defaultConfiguration: { level: "error" } },
+              ],
+            },
+          },
+          results: [{ ruleIndex: 1 }, { ruleId: "err-rule" }, { ruleId: "warn-rule" }],
+        },
+      ],
+    };
+    expect(countByLevel(sarif)).toEqual({ error: 2, warning: 1, note: 0 });
   });
 
   it("counts notes and sums across runs", () => {
@@ -89,10 +108,38 @@ describe("zapToSarif", () => {
     expect(run.tool.driver.rules.map((r) => r.id)).toEqual(["10038"]);
     expect(run.results).toHaveLength(2);
     expect(run.results.every((r) => r.ruleId === "10038" && r.level === "warning")).toBe(true);
-    expect(run.results.map((r) => r.locations[0].physicalLocation.artifactLocation.uri)).toEqual([
-      "https://couplesbudget-dev.invweb.net/",
-      "https://couplesbudget-dev.invweb.net/signin",
+  });
+
+  it("anchors results at a repo file and keeps the scanned URL in the message and properties", () => {
+    for (const result of run.results) {
+      expect(result.locations[0].physicalLocation).toEqual({
+        artifactLocation: { uri: "next.config.ts" },
+        region: { startLine: 1 },
+      });
+    }
+    expect(run.results.map((r) => r.message.text)).toEqual([
+      "Content Security Policy (CSP) Header Not Set at GET https://couplesbudget-dev.invweb.net/",
+      "Content Security Policy (CSP) Header Not Set at GET https://couplesbudget-dev.invweb.net/signin",
     ]);
+    expect(run.results[1].properties).toEqual({
+      url: "https://couplesbudget-dev.invweb.net/signin",
+      method: "GET",
+      param: "",
+    });
+  });
+
+  it("falls back to the site name when an instance has no uri", () => {
+    const report = {
+      site: [
+        {
+          "@name": "https://couplesbudget.invweb.net",
+          alerts: [{ pluginid: "10020", name: "a", riskcode: "2", instances: [{}] }],
+        },
+      ],
+    };
+    const [result] = zapToSarif(report).runs[0].results;
+    expect(result.properties.url).toBe("https://couplesbudget.invweb.net");
+    expect(result.message.text).toBe("a at GET https://couplesbudget.invweb.net");
   });
 
   it("maps riskcode 3 to error and 1/0 to note", () => {
@@ -124,6 +171,7 @@ describe("zapToSarif", () => {
 describe("CLI", () => {
   const dir = mkdtempSync(join(tmpdir(), "sarif-cli-"));
   writeFileSync(join(dir, "semgrep.sarif"), JSON.stringify(semgrepSarif));
+  afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
   it("errors prints the error-level count", () => {
     const out = execFileSync("node", [cli, "errors", join(dir, "semgrep.sarif")], {

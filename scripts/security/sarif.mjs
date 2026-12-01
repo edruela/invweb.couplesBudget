@@ -15,8 +15,22 @@ import { fileURLToPath } from "node:url";
 const LEVELS = /** @type {const} */ (["error", "warning", "note"]);
 
 /**
- * Counts a SARIF log's results per level. A result without `level` is a `warning`, the SARIF
- * default; `none` and unknown levels are not counted.
+ * The rule a result points at, by `ruleIndex` first, then by `ruleId`.
+ * @param {any} run
+ * @param {any} result
+ */
+function ruleOf(run, result) {
+  const rules = run?.tool?.driver?.rules ?? [];
+  if (Number.isInteger(result?.ruleIndex) && rules[result.ruleIndex]) {
+    return rules[result.ruleIndex];
+  }
+  return rules.find((/** @type {any} */ rule) => rule?.id === result?.ruleId);
+}
+
+/**
+ * Counts a SARIF log's results per level. A result without `level` takes its rule's
+ * `defaultConfiguration.level`, then the SARIF default `warning`; `none` and unknown levels are
+ * not counted.
  * @param {any} sarif
  * @returns {Counts}
  */
@@ -25,7 +39,7 @@ export function countByLevel(sarif) {
   const counts = { error: 0, warning: 0, note: 0 };
   for (const run of sarif?.runs ?? []) {
     for (const result of run?.results ?? []) {
-      const level = result?.level ?? "warning";
+      const level = result?.level ?? ruleOf(run, result)?.defaultConfiguration?.level ?? "warning";
       if (LEVELS.includes(level)) counts[/** @type {keyof Counts} */ (level)] += 1;
     }
   }
@@ -72,8 +86,17 @@ function plainText(html) {
 }
 
 /**
+ * Code scanning only shows results located in a repository file, and ZAP findings are about
+ * URLs, so every ZAP result is anchored at the app's config (where security headers are set);
+ * the scanned URL is in the message and `properties`.
+ */
+const anchor = () => ({
+  physicalLocation: { artifactLocation: { uri: "next.config.ts" }, region: { startLine: 1 } },
+});
+
+/**
  * Converts a ZAP JSON report (`-J`) to SARIF 2.1.0: one rule per `pluginid`, one result per
- * alert instance, located at the instance's URL.
+ * alert instance (the instance's URL, or the site's when it has none).
  * @param {any} zapReport
  * @returns {any}
  */
@@ -101,15 +124,17 @@ export function zapToSarif(zapReport) {
         });
       }
       for (const instance of alert.instances ?? []) {
+        const url = instance.uri ?? site["@name"] ?? "";
         const method = instance.method ?? "GET";
         const param = instance.param ?? "";
         results.push({
           ruleId: id,
           ruleIndex: ruleIndex.get(id),
           level: zapLevel(alert.riskcode),
-          message: { text: name },
-          locations: [{ physicalLocation: { artifactLocation: { uri: instance.uri } } }],
-          partialFingerprints: { "zap/v1": `${id}|${method}|${instance.uri}|${param}` },
+          message: { text: `${name} at ${method} ${url}` },
+          locations: [anchor()],
+          properties: { url, method, param },
+          partialFingerprints: { "zap/v1": `${id}|${method}|${url}|${param}` },
         });
       }
     }
