@@ -118,8 +118,8 @@ KMS key, secrets and the Cloud Run service, applies the migrations and rolls out
 
 ## What a deploy does
 
-`.github/workflows/deploy.yml` runs the CI checks (`ci.yml`), then
-`deploy-environment.yml` in the GitHub environment:
+`.github/workflows/deploy.yml` runs the CI checks (`ci.yml`, including the security scans, which
+block a deploy when they fail), then `deploy-environment.yml` in the GitHub environment:
 
 1. Authenticates to Google Cloud with Workload Identity Federation. Only jobs from this repository
    running in the matching GitHub environment can, so dev jobs can't reach prod. The repository is

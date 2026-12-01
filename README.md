@@ -105,8 +105,8 @@ providers (Google Cloud KMS, AWS KMS) are described in [docs/key-providers.md](d
 | `npm run security`                        | Security scans in Docker: Trivy on npm dependencies and Terraform, Gitleaks over the git history; reports in `.security-reports/`          |
 | `scripts/set-database-url.sh [dev\|prod]` | Store a Neon connection string as a deploy environment's `DATABASE_URL` secret                                                             |
 
-Every pull request runs lint, format, typecheck, the unit and database tests, a production build
-and the end-to-end tests.
+Every pull request runs lint, format, typecheck, the unit and database tests, a production build,
+the end-to-end tests and the security scans.
 
 ## Deploy
 
