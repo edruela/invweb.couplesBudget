@@ -91,19 +91,19 @@ providers (Google Cloud KMS, AWS KMS) are described in [docs/key-providers.md](d
 
 ### Commands
 
-| Command                                   | What it does                                                                                                                               |
-| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `npm run dev`                             | Start the app on http://localhost:3000                                                                                                     |
-| `npm run db:up` / `npm run db:down`       | Start or stop Postgres in Docker                                                                                                           |
-| `npm run db:migrate`                      | Run the Prisma migrations (`npm run db:deploy` applies them without prompting)                                                             |
-| `npm run db:seed`                         | Seed the demo family                                                                                                                       |
-| `npm run lint` / `npm run typecheck`      | ESLint and TypeScript                                                                                                                      |
-| `npm run format` / `npm run format:check` | Prettier                                                                                                                                   |
-| `npm test`                                | Unit tests (`*.test.ts`) and database tests (`*.int.test.ts`; needs `db:up`)                                                               |
-| `npm run test:e2e`                        | Playwright end-to-end tests, desktop and mobile                                                                                            |
-| `npm run docs:screenshots`                | Regenerate the screenshots and walkthrough in this README and copy the ones the landing page uses to `src/assets/landing/` (needs `db:up`) |
-| `npm run security`                        | Security scans in Docker: Trivy on npm dependencies and Terraform, Gitleaks over the git history; reports in `.security-reports/`          |
-| `scripts/set-database-url.sh [dev\|prod]` | Store a Neon connection string as a deploy environment's `DATABASE_URL` secret                                                             |
+| Command                                   | What it does                                                                                                                                           |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run dev`                             | Start the app on http://localhost:3000                                                                                                                 |
+| `npm run db:up` / `npm run db:down`       | Start or stop Postgres in Docker                                                                                                                       |
+| `npm run db:migrate`                      | Run the Prisma migrations (`npm run db:deploy` applies them without prompting)                                                                         |
+| `npm run db:seed`                         | Seed the demo family                                                                                                                                   |
+| `npm run lint` / `npm run typecheck`      | ESLint and TypeScript                                                                                                                                  |
+| `npm run format` / `npm run format:check` | Prettier                                                                                                                                               |
+| `npm test`                                | Unit tests (`*.test.ts`) and database tests (`*.int.test.ts`; needs `db:up`)                                                                           |
+| `npm run test:e2e`                        | Playwright end-to-end tests, desktop and mobile                                                                                                        |
+| `npm run docs:screenshots`                | Regenerate the screenshots and walkthrough in this README and copy the ones the landing page uses to `src/assets/landing/` (needs `db:up`)             |
+| `npm run security`                        | Security scans in Docker: Semgrep on our code, Trivy on npm dependencies and Terraform, Gitleaks over the git history; reports in `.security-reports/` |
+| `scripts/set-database-url.sh [dev\|prod]` | Store a Neon connection string as a deploy environment's `DATABASE_URL` secret                                                                         |
 
 Every pull request runs lint, format, typecheck, the unit and database tests, a production build,
 the end-to-end tests and the security scans.
