@@ -15,6 +15,12 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # The image scan uploads its findings to code scanning.
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+      actions: read
     timeout-minutes: 30
     environment:
       name: ${{ inputs.environment }}
@@ -81,23 +87,48 @@ jobs:
         id: tf
         working-directory: infra/app
         run: |
-          echo "service=$(terraform output -raw service_name)" >> "$GITHUB_OUTPUT"
-          echo "repository=$(terraform output -raw image_repository)" >> "$GITHUB_OUTPUT"
-          echo "url=$(terraform output -raw app_url)" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push the image
-        id: image
-        run: |
-          image="${{ steps.tf.outputs.repository }}/app:${GITHUB_SHA}"
-          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
-          docker build -t "$image" .
-          docker push "$image"
-          echo "image=$image" >> "$GITHUB_OUTPUT"
+          {
+            echo "service=$(terraform output -raw service_name)"
+            echo "repository=$(terraform output -raw image_repository)"
+            echo "url=$(terraform output -raw app_url)"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      - name: Build the image
+        id: image
+        run: |
+          image="${{ steps.tf.outputs.repository }}/app:${GITHUB_SHA}"
+          docker build -t "$image" .
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      # Blocks on HIGH or CRITICAL vulnerabilities with a fix, before anything is pushed.
+      - name: Scan the image
+        env:
+          SARIF_DIR: .security-reports
+        run: scripts/security-scan.sh image "${{ steps.image.outputs.image }}"
+
+      - name: Summarise the image scan
+        if: always()
+        env:
+          SARIF_DIR: .security-reports
+        run: node scripts/security/sarif.mjs summary "$SARIF_DIR" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the image scan to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: .security-reports/trivy-image.sarif
+          category: trivy-image
+
+      - name: Push the image
+        run: |
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          docker push "${{ steps.image.outputs.image }}"
 
       - name: Apply database migrations
         run: |
