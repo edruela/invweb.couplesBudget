@@ -1,0 +1,34 @@
+# Trivy exceptions. Each entry needs a `statement` (why it's accepted) and an `expired_at`
+# date, after which the finding blocks again. Format: https://trivy.dev/latest/docs/configuration/filtering/
+vulnerabilities:
+  - id: CVE-2026-82659
+    purls:
+      - pkg:npm/nodemailer
+    statement: >-
+      nodemailer file read / SSRF through the message-level `raw` option. We never pass `raw`
+      (src/server/mailer.ts sends to, from, subject, text). The fix is nodemailer 9.0.1, a major
+      upgrade outside next-auth 5.0.0-beta.32's peer range (^7 || ^8). Revisit with next-auth.
+    expired_at: 2027-01-31
+  - id: GHSA-2x7j-588g-ccc2
+    purls:
+      - pkg:npm/nodemailer
+    statement: >-
+      Quadratic addressparser on long address lists. Sign-in recipients pass
+      normalizeSignInEmail (src/lib/sign-in-email.ts), the Nodemailer provider's
+      normalizeIdentifier, so every path (form or direct POST) accepts only one address of at
+      most 254 characters (z.email().max(254)); invite recipients pass z.email() in
+      src/server/invites.ts. The fix is nodemailer 9.1.0, a major upgrade outside next-auth 5.0.0-beta.32's peer range (^7 || ^8). Revisit with next-auth.
+    expired_at: 2027-01-31
+  - id: GHSA-v53p-9fqp-m79j
+    purls:
+      - pkg:npm/nodemailer
+    statement: >-
+      Quadratic backtracking in addressparser's free-text fallback. Sign-in recipients pass
+      normalizeSignInEmail (src/lib/sign-in-email.ts), the Nodemailer provider's
+      normalizeIdentifier, so every path (form or direct POST) accepts only one address of at
+      most 254 characters (z.email().max(254)); invite recipients pass z.email() in
+      src/server/invites.ts, so free text never reaches nodemailer. The fix is
+      nodemailer 10.0.6, a major upgrade outside next-auth 5.0.0-beta.32's peer range
+      (^7 || ^8). Revisit with next-auth.
+    expired_at: 2027-01-31
+misconfigurations: []

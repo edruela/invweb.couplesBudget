@@ -30,3 +30,6 @@ npm-debug.log*
 .claude/settings.local.json
 .claude/worktrees/
 .claude/docs-sync/
+
+# security scan reports (SARIF)
+.security-reports/
