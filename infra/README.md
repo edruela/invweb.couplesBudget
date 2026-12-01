@@ -181,6 +181,13 @@ Later deploys keep the mapping: it follows the service, not a revision.
   override once Prisma ships a release with a fixed `effect`.
 - The app sends HSTS, `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy
   (`next.config.ts`).
+- Every page also sends a Content-Security-Policy (`src/proxy.ts`,
+  `src/lib/content-security-policy.ts`): scripts run only with a fresh per-request nonce plus
+  `'strict-dynamic'`, never `'unsafe-inline'`, and framing, plugins, `<base>` and form targets
+  are locked down. `'unsafe-eval'` is added only under `next dev`, and
+  `upgrade-insecure-requests` only when `AUTH_URL` is https. Styles allow `'unsafe-inline'`
+  because React renders `style` props (next/image, the board's drag transforms) as attributes,
+  which can't carry a nonce. The nonce makes every page render dynamically.
 
 ## Open items
 
@@ -188,4 +195,3 @@ Later deploys keep the mapping: it follows the service, not a revision.
   needs SQL grants after each migration.
 - Neon Free keeps 6 hours of point-in-time history. For longer recovery, add a scheduled
   `pg_dump` to storage you control.
-- No Content-Security-Policy yet; it needs nonces for Next.js inline scripts.
