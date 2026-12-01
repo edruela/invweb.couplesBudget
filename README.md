@@ -106,7 +106,9 @@ providers (Google Cloud KMS, AWS KMS) are described in [docs/key-providers.md](d
 | `scripts/set-database-url.sh [dev\|prod]` | Store a Neon connection string as a deploy environment's `DATABASE_URL` secret                                                                         |
 
 Every pull request runs lint, format, typecheck, the unit and database tests, a production build,
-the end-to-end tests and the security scans.
+the end-to-end tests and the security scans (see
+[Security checks](infra/README.md#security-checks): what runs where, what blocks, and how to add
+an exception).
 
 ## Deploy
 
