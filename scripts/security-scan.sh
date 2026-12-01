@@ -4,7 +4,8 @@
 #   scripts/security-scan.sh <check>...
 #
 # Checks: code, deps, iac, secrets, image <ref>, all (= code deps iac secrets).
-# Each check writes $SARIF_DIR/<tool>.sarif (default .security-reports/) with every finding.
+# Each check writes $SARIF_DIR/<tool>.sarif (default .security-reports/) with every finding;
+# reports from earlier runs are deleted first.
 # The log shows only whether a check passed or blocked and the counts per level, never the
 # findings themselves. Every requested check runs; the script exits 1 if any of them blocked.
 # Tool images are pinned in security/tools/Dockerfile.
@@ -174,6 +175,9 @@ while [[ $# -gt 0 ]]; do
   esac
   shift
 done
+
+# Start from an empty report folder, so the summary only counts the checks of this run.
+rm -f "$REPORTS"/*.sarif
 
 for c in "${checks[@]}"; do
   case "$c" in

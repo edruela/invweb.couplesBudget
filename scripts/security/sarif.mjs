@@ -4,9 +4,10 @@
 //
 // CLI:
 //   node scripts/security/sarif.mjs summary <dir>              Markdown table for every *.sarif in dir
+//                                                              ("No reports." when there are none)
 //   node scripts/security/sarif.mjs errors <file.sarif>        number of error-level results
 //   node scripts/security/sarif.mjs from-zap <in.json> <out.sarif>
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -173,13 +174,16 @@ function main() {
   const [command, ...args] = process.argv.slice(2);
   if (command === "summary" && args.length === 1) {
     const dir = args[0];
-    const reports = readdirSync(dir)
-      .filter((file) => file.endsWith(".sarif"))
-      .sort()
-      .map((file) => ({
-        tool: basename(file, ".sarif"),
-        counts: countByLevel(readJson(join(dir, file))),
-      }));
+    // A scan that failed before writing any report leaves no folder or an empty one.
+    const files = existsSync(dir) ? readdirSync(dir).filter((file) => file.endsWith(".sarif")) : [];
+    if (files.length === 0) {
+      process.stdout.write("No reports.\n");
+      return;
+    }
+    const reports = files.sort().map((file) => ({
+      tool: basename(file, ".sarif"),
+      counts: countByLevel(readJson(join(dir, file))),
+    }));
     const server = process.env.GITHUB_SERVER_URL ?? "https://github.com";
     const repo = process.env.GITHUB_REPOSITORY ?? "";
     process.stdout.write(summaryMarkdown(reports, `${server}/${repo}/security/code-scanning`));

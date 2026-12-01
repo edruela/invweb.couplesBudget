@@ -205,6 +205,21 @@ describe("CLI", () => {
     expect(out).toContain("https://github.com/o/r/security/code-scanning");
   });
 
+  it("summary prints one line and exits 0 when there are no reports", () => {
+    const empty = mkdtempSync(join(tmpdir(), "sarif-empty-"));
+    try {
+      writeFileSync(join(empty, "notes.txt"), "not a report");
+      expect(execFileSync("node", [cli, "summary", empty], { encoding: "utf8" })).toBe(
+        "No reports.\n",
+      );
+      expect(
+        execFileSync("node", [cli, "summary", join(empty, "missing")], { encoding: "utf8" }),
+      ).toBe("No reports.\n");
+    } finally {
+      rmSync(empty, { recursive: true, force: true });
+    }
+  });
+
   it("from-zap writes a SARIF file", () => {
     const input = join(dir, "zap.json");
     const output = join(dir, "zap.sarif.out");

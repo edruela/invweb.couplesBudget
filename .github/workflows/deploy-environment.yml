@@ -112,7 +112,7 @@ jobs:
         run: scripts/security-scan.sh image "${{ steps.image.outputs.image }}"
 
       - name: Summarise the image scan
-        if: always()
+        if: always() && hashFiles('.security-reports/*.sarif') != ''
         env:
           SARIF_DIR: .security-reports
         run: node scripts/security/sarif.mjs summary "$SARIF_DIR" >> "$GITHUB_STEP_SUMMARY"
