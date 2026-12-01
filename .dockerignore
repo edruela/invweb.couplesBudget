@@ -18,3 +18,5 @@ src/generated
 .env*.local
 Dockerfile
 .dockerignore
+.security-reports
+gha-creds-*.json

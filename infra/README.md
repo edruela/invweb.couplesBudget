@@ -8,7 +8,7 @@ Two environments, each with its own GCP project, Neon project, KMS key and secre
 | **prod**    | a GitHub release is **published** (not a pre-release), after CI passes | `prod`             |
 
 ```
-GitHub Actions (OIDC, no keys) ──► Terraform (infra/app) ──► build image ──► prisma migrate deploy ──► gcloud run deploy
+GitHub Actions (OIDC, no keys) ──► Terraform (infra/app) ──► build image ──► scan image ──► push image ──► prisma migrate deploy ──► gcloud run deploy
 
 Users ──HTTPS──► Cloud Run (scales to 0) ──TLS──► Neon Postgres (Free, scales to 0)
                       │
@@ -118,14 +118,15 @@ KMS key, secrets and the Cloud Run service, applies the migrations and rolls out
 
 ## What a deploy does
 
-`.github/workflows/deploy.yml` runs the CI checks (`ci.yml`), then
-`deploy-environment.yml` in the GitHub environment:
+`.github/workflows/deploy.yml` runs the CI checks (`ci.yml`, including the security scans, which
+block a deploy when they fail; see [Security checks](#security-checks)), then `deploy-environment.yml` in the GitHub environment:
 
 1. Authenticates to Google Cloud with Workload Identity Federation. Only jobs from this repository
    running in the matching GitHub environment can, so dev jobs can't reach prod. The repository is
    matched by its numeric id, so another repository that later takes over its name can't deploy.
 2. `terraform apply` on `infra/app`.
-3. Builds the `Dockerfile` and pushes `…/app:<commit sha>` to Artifact Registry.
+3. Builds the `Dockerfile`, scans the image with Trivy (`scripts/security-scan.sh image`) and, only
+   if the scan passes, pushes `…/app:<commit sha>` to Artifact Registry.
 4. `prisma migrate deploy` over Neon's direct (unpooled) connection. Migrations run before the new
    revision starts, so keep them backward compatible with the running version.
 5. `gcloud run deploy` with the new image. Terraform ignores the image after the first revision.
@@ -176,8 +177,123 @@ Later deploys keep the mapping: it follows the service, not a revision.
   `DATABASE_URL` secret and deploy again. Family
   data is encrypted before it reaches the database (`docs/encryption.md`), so the database alone
   reveals nothing readable.
+- `package.json` overrides `effect` under `@prisma/config` to a patched version. Remove that
+  override once Prisma ships a release with a fixed `effect`.
 - The app sends HSTS, `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy
   (`next.config.ts`).
+- Every page also sends a Content-Security-Policy (`src/proxy.ts`,
+  `src/lib/content-security-policy.ts`): scripts run only with a fresh per-request nonce plus
+  `'strict-dynamic'`, never `'unsafe-inline'`, and framing, plugins, `<base>` and form targets
+  are locked down. `'unsafe-eval'` is added only under `next dev`, and
+  `upgrade-insecure-requests` only when `AUTH_URL` is https. Styles allow `'unsafe-inline'`
+  because React renders `style` props (next/image, the board's drag transforms) as attributes,
+  which can't carry a nonce. The nonce makes every page render dynamically.
+
+## Security checks
+
+Open-source scanners check the code before anything deploys, and the public pages after each
+deploy. The tools run in Docker from images pinned in `security/tools/Dockerfile`.
+
+### What runs where
+
+| When                                                 | Where                                                               | What                                                                                                                                                 |
+| ---------------------------------------------------- | ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Every pull request and every deploy (before it)      | `security` job in `.github/workflows/ci.yml`                        | Semgrep on our code, Trivy on npm dependencies (`package-lock.json`) and Terraform (`infra/`), Gitleaks over the full git history                    |
+| Every deploy, between building and pushing the image | "Scan the image" step in `.github/workflows/deploy-environment.yml` | Trivy on the built image                                                                                                                             |
+| After every deploy                                   | `dast` job in `.github/workflows/deploy.yml` (`dast.yml`)           | OWASP ZAP, signed out: a full scan (spider and active scan) of dev, a passive baseline scan of prod. A full scan of the prod host is always refused. |
+
+Semgrep runs the project rules in `.semgrep/couples-budget.yml` plus the registry rulesets
+`p/typescript`, `p/react` and `p/nodejs`. Semgrep's Next.js ruleset (`p/nextjs`) has no rules
+yet, so Next.js redirects are covered only by the project rule `cb-open-redirect`.
+The registry rulesets aren't pinned: they are downloaded on every run, so a new upstream `ERROR`
+rule can block a pull request without any change here. Fix the code, or add a `nosemgrep`
+exception with its reason and review date.
+
+ZAP scans the URL the deploy just served the app at (the custom domain, or the `run.app` URL if
+there is none). To scan a different https origin, set the optional `DAST_URL` variable in that
+GitHub environment (**Settings → Environments → dev/prod → Environment variables**). The scan adds
+the URL to ZAP's scope, and a full scan is always refused for prod. The scan runs after the deploy
+job in the same Deploy run, so it never holds a deploy up; a `FAIL` marks that run red.
+
+ZAP never sends email, because it never sends a POST: the spider doesn't submit forms
+(`spider.postform=false`), the DOM XSS rule 40026 is off in `.zap/rules.tsv` (it drives a browser
+that clicks buttons and can submit the sign-in form), and no AJAX spider runs. The exclusions in
+`.zap/context.context` don't cover the sign-in form, which is a server action that POSTs to
+`/signin`. Don't turn on the AJAX spider or rule 40026 without a request filter that drops POSTs.
+A newer deploy cancels a running scan of the same environment.
+
+### What blocks
+
+| Tool                    | Blocks on                                                                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Semgrep                 | any `ERROR` finding (every project rule is `ERROR`)                                                                                                              |
+| Trivy, npm dependencies | `HIGH` or `CRITICAL` with a fixed version, in production dependencies only. Dev dependencies never reach the image: their findings are reported but don't block. |
+| Trivy, Terraform        | `HIGH` or `CRITICAL`                                                                                                                                             |
+| Trivy, image            | `HIGH` or `CRITICAL` with a fixed version                                                                                                                        |
+| Gitleaks                | any finding                                                                                                                                                      |
+| ZAP                     | a rule set to `FAIL` in `.zap/rules.tsv` (rules not listed only warn)                                                                                            |
+
+A blocked CI scan stops the deploy, and a blocked image scan stops it before the image is
+pushed. ZAP runs after the deploy, so a `FAIL` marks the DAST run red but rolls nothing back.
+
+### Where findings go
+
+Only to the repository's **Security tab** (code scanning), one category per tool: `semgrep`,
+`trivy-deps`, `trivy-iac`, `gitleaks`, `trivy-image`, `zap-dev` and `zap-prod`. Only people with
+write access see the details. The run logs and job summaries show counts per level and a link to
+the Security tab, never the findings themselves. In the Security tab:
+
+- Project Semgrep rules show as `semgrep.cb-*` (for example `semgrep.cb-open-redirect`).
+- ZAP alerts are about URLs, not files, so they are all anchored at `next.config.ts` (where most
+  security headers are set; the Content-Security-Policy comes from `src/proxy.ts`); the URL is in
+  the alert's message.
+
+Code scanning is free only for public repositories. Until this one is public, the upload steps
+are allowed to fail; the blocking checks still work.
+
+### Adding an exception
+
+An exception is a reviewed change like any other. One place per tool:
+
+- **Trivy**: an entry in `.trivyignore.yaml` with a `statement` (why it's accepted) and an
+  `expired_at` date. After that date the finding blocks again.
+- **Gitleaks**: the finding's fingerprint (`commit:file:rule-id:line`) on its own line in
+  `.gitleaksignore`, with a comment above it giving the reason and a review date
+  (`review: YYYY-MM-DD`).
+- **Semgrep**: `// nosemgrep: <rule-id> -- <reason> (review YYYY-MM-DD)` on the line above the
+  finding (several rule ids are separated by commas). The scan blocks on any suppression comment
+  without a rule id, a reason and a review date.
+- **ZAP**: set the rule to `WARN` or `IGNORE` in `.zap/rules.tsv` (tab separated: rule id, level,
+  reason) and give the reason in the third column. An `IGNORE` line also ends its reason with a
+  review date, `(review YYYY-MM-DD)`, inside the third column: ZAP rejects a line with more
+  than three columns.
+
+The three nodemailer exceptions in `.trivyignore.yaml` expire on 2027-01-31. They rely on the
+sign-in email check at the provider: the Nodemailer provider's `normalizeIdentifier` is
+`normalizeSignInEmail` (`src/lib/sign-in-email.ts`), so only one address of at most 254 characters
+reaches nodemailer. The fixes need a major nodemailer upgrade outside next-auth's peer range:
+revisit them with next-auth.
+
+### Tool and base image versions
+
+- The scanner images (Semgrep, Trivy, Gitleaks, ZAP) are pinned by version and digest in
+  `security/tools/Dockerfile`. That file is never built: the scripts read the image names from
+  it, and Dependabot keeps them up to date.
+- The app's Node base image is pinned by digest in `Dockerfile`, also updated by Dependabot. The
+  runtime stage runs `apt-get upgrade` at build time and removes npm, npx and corepack, which it
+  doesn't need.
+
+### Running the checks locally
+
+Docker is required.
+
+```sh
+npm run security                                  # Semgrep, Trivy (dependencies, Terraform) and Gitleaks, as in CI
+scripts/security-scan.sh image couples-budget     # Trivy on a local image (docker build -t couples-budget .)
+```
+
+`scripts/security-scan.sh` also runs single checks (`code`, `deps`, `iac`, `secrets`). Reports go
+to `.security-reports/` (gitignored); the output shows only pass or blocked and the counts.
 
 ## Open items
 
@@ -185,4 +301,3 @@ Later deploys keep the mapping: it follows the service, not a revision.
   needs SQL grants after each migration.
 - Neon Free keeps 6 hours of point-in-time history. For longer recovery, add a scheduled
   `pg_dump` to storage you control.
-- No Content-Security-Policy yet; it needs nonces for Next.js inline scripts.

@@ -5,3 +5,26 @@ updates:
     directory: /
     schedule:
       interval: weekly
+
+  # npm dependencies; minor and patch updates come as one pull request.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+
+  # The pinned security scanning tool images (security/tools/Dockerfile).
+  - package-ecosystem: docker
+    directory: /security/tools
+    schedule:
+      interval: weekly
+
+  # The pinned Node base image of the app (Dockerfile).
+  - package-ecosystem: docker
+    directory: /
+    schedule:
+      interval: weekly

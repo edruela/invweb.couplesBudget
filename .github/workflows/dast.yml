@@ -1,0 +1,152 @@
+name: DAST
+
+# Called by deploy.yml after every deploy. Scans the deployed environment with OWASP ZAP: dev
+# gets a full scan (spider, passive and active), prod a baseline (spider and passive only,
+# never an active attack; a full scan of prod is refused). Unauthenticated. The URL is the
+# environment's DAST_URL variable, or else the URL the deploy served the app at.
+#
+# It never sends email because ZAP never sends a POST: the spider doesn't submit forms
+# (spider.postform=false), the DOM XSS rule 40026 is off in .zap/rules.tsv (it drives a browser
+# that clicks buttons and submitted the sign-in form in a local test), and there is no
+# AJAX/client spider (no -j). The email form is a Next.js server action that POSTs to /signin,
+# which the context exclusions (/api/auth/signin/nodemailer, /api/auth/callback/*) do NOT cover.
+# Don't add -j or turn 40026 back on without a request filter that drops POSTs.
+#
+# Findings go only to code scanning (category zap-<environment>); logs and the job summary
+# show counts. Rule levels: .zap/rules.tsv (FAIL blocks). The deploy has already happened, so
+# a FAIL marks the Deploy run red but rolls nothing back.
+#
+# No GitHub `environment:` here, so environment approvals never gate a scan.
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: The environment that was deployed (dev or prod)
+        required: true
+        type: string
+      url:
+        description: The https origin to scan
+        required: true
+        type: string
+
+permissions: {}
+
+jobs:
+  zap:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      security-events: write
+      actions: read
+    # One scan per environment at a time; a newer deploy cancels the older scan.
+    concurrency:
+      group: dast-${{ inputs.environment }}
+      cancel-in-progress: true
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+
+      - name: Pick the target
+        id: target
+        env:
+          ENVIRONMENT: ${{ inputs.environment }}
+          URL: ${{ inputs.url }}
+        run: node scripts/security/dast.mjs "$ENVIRONMENT" "$URL" >> "$GITHUB_OUTPUT"
+
+      - name: Scan with ZAP
+        id: zap
+        timeout-minutes: 25
+        env:
+          TARGET_URL: ${{ steps.target.outputs.url }}
+          SCAN: ${{ steps.target.outputs.scan }}
+          ENVIRONMENT: ${{ steps.target.outputs.environment }}
+        run: |
+          # A full (active) scan is opt-in and never runs against prod: refused when the
+          # environment is prod or the URL is a prod host (any case, trailing slash ignored).
+          lower() { printf '%s' "${1%/}" | tr '[:upper:]' '[:lower:]'; }
+          case "$SCAN" in
+            full)
+              target=$(lower "$TARGET_URL")
+              if [ "$ENVIRONMENT" = "prod" ] || [ "$target" = "https://couplesbudget.invweb.net" ]; then
+                echo "::error::Refusing a full (active) scan of prod."
+                echo "exit-code=3" >> "$GITHUB_OUTPUT"
+                exit 3
+              fi
+              script=zap-full-scan.py
+              ;;
+            baseline) script=zap-baseline.py ;;
+            *)
+              echo "::error::Unknown scan type"
+              echo "exit-code=3" >> "$GITHUB_OUTPUT"
+              exit 3
+              ;;
+          esac
+          image=$(awk -v name=zaproxy '$1=="FROM" && $NF==name {print $2}' security/tools/Dockerfile)
+
+          # The image runs as user zap (uid 1000), the runner as 1001: give ZAP a writable dir.
+          wrk=$(mktemp -d)
+          cp .zap/rules.tsv .zap/context.context "$wrk/"
+          # The target (an https origin, checked by dast.mjs) is added to the context's scope,
+          # so a DAST_URL or run.app URL is scanned too; the exclusions stay as they are.
+          origin_re=$(printf '%s' "$TARGET_URL" | sed 's/[.]/\\\\./g')
+          sed -i "0,/<excregexes>/s|<excregexes>|<incregexes>${origin_re}(/.*)?</incregexes>\n        <excregexes>|" \
+            "$wrk/context.context"
+          chmod 777 "$wrk"
+
+          # ZAP's own output lists every alert and URL, so it stays in a file; the log only
+          # gets the counts line. Exit codes: 0 pass, 1 FAIL, 2 WARN only, 3 other failure.
+          set +e
+          docker run --rm --network host -v "$wrk:/zap/wrk:rw" "$image" \
+            "$script" -t "$TARGET_URL" -c rules.tsv -n context.context -J zap.json -m 5 \
+            -z "-config spider.postform=false -config scanner.threadPerHost=1 -config scanner.delayInMs=300 -config scanner.maxScanDurationInMins=15" \
+            > "$wrk/zap.log" 2>&1
+          code=$?
+          set -e
+          echo "exit-code=$code" >> "$GITHUB_OUTPUT"
+          echo "ZAP ($script) exited with $code"
+          grep -E '^FAIL-NEW: [0-9]+' "$wrk/zap.log" || true
+          if [ "$code" -ge 3 ]; then
+            # Startup or script errors only: skip alert lines and their indented URLs.
+            grep -vE '^(PASS|WARN|FAIL|INFO|IGNORE)|^[[:space:]]' "$wrk/zap.log" | tail -n 20 || true
+          fi
+
+          mkdir -p .security-reports
+          if [ -f "$wrk/zap.json" ]; then cp "$wrk/zap.json" .security-reports/zap.json; fi
+
+      - name: Convert to SARIF
+        if: always() && hashFiles('.security-reports/zap.json') != ''
+        run: node scripts/security/sarif.mjs from-zap .security-reports/zap.json .security-reports/zap.sarif
+
+      - name: Summary
+        if: always() && hashFiles('.security-reports/zap.sarif') != ''
+        run: node scripts/security/sarif.mjs summary .security-reports >> "$GITHUB_STEP_SUMMARY"
+
+      - uses: github/codeql-action/upload-sarif@v4
+        if: always() && hashFiles('.security-reports/zap.sarif') != ''
+        continue-on-error: true
+        with:
+          sarif_file: .security-reports/zap.sarif
+          category: zap-${{ steps.target.outputs.environment }}
+
+      - name: Fail on ZAP FAIL rules
+        if: always()
+        env:
+          ZAP_EXIT: ${{ steps.zap.outputs.exit-code }}
+          ENVIRONMENT: ${{ steps.target.outputs.environment }}
+        run: |
+          if [ ! -f .security-reports/zap.json ]; then
+            echo "::error::No ZAP report."
+            exit 1
+          fi
+          case "$ZAP_EXIT" in
+            0 | 2) echo "ZAP passed (exit $ZAP_EXIT)." ;;
+            1) echo "::error::ZAP found FAIL-level alerts; see the Security tab (category zap-$ENVIRONMENT). The summary's error count is SARIF severity, not ZAP FAIL: a missing CSP, for example, is a ZAP FAIL but a SARIF warning." && exit 1 ;;
+            *) echo "::error::ZAP did not finish (exit ${ZAP_EXIT:-none})." && exit 1 ;;
+          esac

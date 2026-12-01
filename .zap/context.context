@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<!--
+  ZAP context for .github/workflows/dast.yml (and a local scan against npm run dev).
+  In scope: the dev and prod sites and localhost:3000. Excluded: the Auth.js email sign-in
+  endpoint and its callbacks, so ZAP never requests or uses a magic link.
+
+  These exclusions do NOT stop sign-in email on their own: the app's email form is a Next.js
+  server action that POSTs to /signin, which stays in scope. What prevents email is that ZAP
+  sends no POST at all: spider.postform=false, the DOM XSS rule 40026 is off in rules.tsv (it
+  drives a browser that clicks buttons and submitted the sign-in form in a local test), and no
+  AJAX/client spider runs (no -j). Don't enable -j or 40026 without a request filter that drops POSTs.
+-->
+<configuration>
+    <context>
+        <name>couples-budget</name>
+        <desc>Couples Budget web app (unauthenticated)</desc>
+        <inscope>true</inscope>
+        <incregexes>https://couplesbudget-dev\.invweb\.net(/.*)?</incregexes>
+        <incregexes>https://couplesbudget\.invweb\.net(/.*)?</incregexes>
+        <incregexes>http://localhost:3000(/.*)?</incregexes>
+        <excregexes>.*/api/auth/signin/nodemailer.*</excregexes>
+        <excregexes>.*/api/auth/callback/.*</excregexes>
+    </context>
+</configuration>

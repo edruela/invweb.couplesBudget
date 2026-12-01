@@ -1,0 +1,2 @@
+# Gitleaks exceptions: one fingerprint (commit:file:rule-id:line) per line, with a comment
+# above it giving the reason and a review date (review: YYYY-MM-DD).

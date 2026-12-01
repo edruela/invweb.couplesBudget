@@ -7,6 +7,10 @@ on:
         description: dev or prod (a GitHub environment with the variables and secrets in infra/README.md)
         required: true
         type: string
+    outputs:
+      dast_url:
+        description: What the DAST job scans (the environment's DAST_URL, or the deployed URL)
+        value: ${{ jobs.deploy.outputs.dast_url }}
 
 permissions:
   contents: read
@@ -15,10 +19,18 @@ permissions:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+    # The image scan uploads its findings to code scanning.
+    permissions:
+      contents: read
+      id-token: write
+      security-events: write
+      actions: read
     timeout-minutes: 30
     environment:
       name: ${{ inputs.environment }}
       url: ${{ steps.release.outputs.url }}
+    outputs:
+      dast_url: ${{ steps.release.outputs.dast_url }}
     # One deploy per environment at a time; never cancel one halfway through.
     concurrency:
       group: deploy-${{ inputs.environment }}
@@ -81,23 +93,48 @@ jobs:
         id: tf
         working-directory: infra/app
         run: |
-          echo "service=$(terraform output -raw service_name)" >> "$GITHUB_OUTPUT"
-          echo "repository=$(terraform output -raw image_repository)" >> "$GITHUB_OUTPUT"
-          echo "url=$(terraform output -raw app_url)" >> "$GITHUB_OUTPUT"
-
-      - name: Build and push the image
-        id: image
-        run: |
-          image="${{ steps.tf.outputs.repository }}/app:${GITHUB_SHA}"
-          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
-          docker build -t "$image" .
-          docker push "$image"
-          echo "image=$image" >> "$GITHUB_OUTPUT"
+          {
+            echo "service=$(terraform output -raw service_name)"
+            echo "repository=$(terraform output -raw image_repository)"
+            echo "url=$(terraform output -raw app_url)"
+          } >> "$GITHUB_OUTPUT"
 
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
+
+      - name: Build the image
+        id: image
+        run: |
+          image="${{ steps.tf.outputs.repository }}/app:${GITHUB_SHA}"
+          docker build -t "$image" .
+          echo "image=$image" >> "$GITHUB_OUTPUT"
+
+      # Blocks on HIGH or CRITICAL vulnerabilities with a fix, before anything is pushed.
+      - name: Scan the image
+        env:
+          SARIF_DIR: .security-reports
+        run: scripts/security-scan.sh image "${{ steps.image.outputs.image }}"
+
+      - name: Summarise the image scan
+        if: always() && hashFiles('.security-reports/*.sarif') != ''
+        env:
+          SARIF_DIR: .security-reports
+        run: node scripts/security/sarif.mjs summary "$SARIF_DIR" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the image scan to code scanning
+        if: always()
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: .security-reports/trivy-image.sarif
+          category: trivy-image
+
+      - name: Push the image
+        run: |
+          gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+          docker push "${{ steps.image.outputs.image }}"
 
       - name: Apply database migrations
         run: |
@@ -109,9 +146,15 @@ jobs:
 
       - name: Deploy to Cloud Run
         id: release
+        env:
+          # Optional, per environment: the URL the post-deploy DAST scan should use.
+          DAST_URL: ${{ vars.DAST_URL }}
         run: |
           gcloud run deploy "${{ steps.tf.outputs.service }}" \
             --image "${{ steps.image.outputs.image }}" \
             --region "$GCP_REGION" --project "$GCP_PROJECT_ID" --quiet
-          echo "url=${{ steps.tf.outputs.url }}" >> "$GITHUB_OUTPUT"
+          {
+            echo "url=${{ steps.tf.outputs.url }}"
+            echo "dast_url=${DAST_URL:-${{ steps.tf.outputs.url }}}"
+          } >> "$GITHUB_OUTPUT"
           echo "Deployed ${GITHUB_SHA::7} to ${{ inputs.environment }}: ${{ steps.tf.outputs.url }}" >> "$GITHUB_STEP_SUMMARY"
