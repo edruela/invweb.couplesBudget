@@ -247,6 +247,8 @@ Only to the repository's **Security tab** (code scanning), one category per tool
 write access see the details. The run logs and job summaries show counts per level and a link to
 the Security tab, never the findings themselves. In the Security tab:
 
+- `trivy-image` lists only fixable vulnerabilities. Unfixed base-image CVEs are left out because
+  there is nothing to act on; the base image is pinned by digest and Dependabot updates it.
 - Project Semgrep rules show as `semgrep.cb-*` (for example `semgrep.cb-open-redirect`).
 - ZAP alerts are about URLs, not files, so they are all anchored at `next.config.ts` (where most
   security headers are set; the Content-Security-Policy comes from `src/proxy.ts`); the URL is in
