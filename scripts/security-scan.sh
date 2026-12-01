@@ -4,8 +4,9 @@
 #   scripts/security-scan.sh <check>...
 #
 # Checks: code, deps, iac, secrets, image <ref>, all (= code deps iac secrets).
-# Each check writes $SARIF_DIR/<tool>.sarif (default .security-reports/) with every finding;
-# reports from earlier runs are deleted first.
+# Each check writes $SARIF_DIR/<tool>.sarif (default .security-reports/) with every finding,
+# except the image check, which lists only fixable vulnerabilities; reports from earlier runs
+# are deleted first.
 # The log shows only whether a check passed or blocked and the counts per level, never the
 # findings themselves. Every requested check runs; the script exits 1 if any of them blocked.
 # Tool images are pinned in security/tools/Dockerfile.
@@ -52,7 +53,7 @@ blocked=()
 
 # run_trivy <name> <docker args...> -- <trivy subcommand, flags, target...> \
 #   -- <report-run flags...> -- <blocking-run flags...>
-# Writes every finding to /reports/<name>.sarif, then runs again with the blocking filter
+# Writes the findings the report flags allow to /reports/<name>.sarif, then runs again with the blocking filter
 # (HIGH and CRITICAL) and its output discarded, so the log never shows findings.
 run_trivy() {
   local name="$1" docker_args=() trivy_args=() report_args=() gate_args=()
@@ -144,11 +145,15 @@ check_iac() {
   run_trivy trivy-iac -- config --ignorefile .trivyignore.yaml infra/ -- -- --skip-check-update
 }
 
+# The image SARIF lists only fixable vulnerabilities (--ignore-unfixed in both runs): unfixed
+# base-image CVEs have no fixed version to move to, so nobody can act on them and they are
+# not reported.
 check_image() {
   local sock_gid
   sock_gid="$(stat -c %g /var/run/docker.sock)"
   run_trivy trivy-image -v /var/run/docker.sock:/var/run/docker.sock --group-add "$sock_gid" \
-    -- image --scanners vuln --ignorefile .trivyignore.yaml "$1" -- -- --ignore-unfixed --skip-db-update
+    -- image --scanners vuln --ignorefile .trivyignore.yaml "$1" \
+    -- --ignore-unfixed -- --ignore-unfixed --skip-db-update
 }
 
 check_secrets() {

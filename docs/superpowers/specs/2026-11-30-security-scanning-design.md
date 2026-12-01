@@ -84,8 +84,9 @@ Project Semgrep rules (`.semgrep/couples-budget.yml`), each from a rule in `CLAU
 
 "Build and push the image" becomes build → `trivy image` → push. `HIGH`/`CRITICAL` findings
 with a fixed version fail the deploy before anything reaches Artifact Registry or Cloud Run.
-Findings without a fix (often in the base image's OS packages) are reported but don't block:
-there is nothing to upgrade to, and blocking on them would stop every deploy.
+Findings without a fix (often in the base image's OS packages) don't block and aren't reported
+either: the image's SARIF lists only fixable vulnerabilities. There is nothing to upgrade to,
+blocking on them would stop every deploy, and listing them would bury the actionable findings.
 
 ### Public-page scans (DAST): `dast.yml`, called by `deploy.yml` after each deploy
 
