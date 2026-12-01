@@ -285,9 +285,11 @@ Recheck when upgrading next-auth.
 - The scanner images (Semgrep, Trivy, Gitleaks, ZAP) are pinned by version and digest in
   `security/tools/Dockerfile`. That file is never built: the scripts read the image names from
   it, and Dependabot keeps them up to date.
-- The app's Node base image is pinned by digest in `Dockerfile`, also updated by Dependabot. The
-  runtime stage runs `apt-get upgrade` at build time and removes npm, npx and corepack, which it
-  doesn't need.
+- The app's Node base images are pinned by digest in `Dockerfile`, also updated by Dependabot. The
+  install and build stages use `node:24-bookworm-slim`; the runtime stage uses the distroless
+  `gcr.io/distroless/nodejs24-debian13:nonroot` (Node, glibc, CA certificates and tzdata only: no
+  shell, package manager, npm or npx), running as the `nonroot` user (uid 65532). Its entrypoint
+  is `node`, so `docker run <image> <script>` runs a script, and `docker exec … sh` doesn't work.
 
 ### Running the checks locally
 
