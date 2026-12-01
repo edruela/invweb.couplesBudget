@@ -49,23 +49,26 @@ TRIVY_RUN=("${DOCKER_RUN[@]}" -v "$TRIVY_CACHE:/cache")
 
 blocked=()
 
-# run_trivy <name> <docker args...> -- <trivy subcommand, flags, target...> -- <blocking-run flags...>
+# run_trivy <name> <docker args...> -- <trivy subcommand, flags, target...> \
+#   -- <report-run flags...> -- <blocking-run flags...>
 # Writes every finding to /reports/<name>.sarif, then runs again with the blocking filter
 # (HIGH and CRITICAL) and its output discarded, so the log never shows findings.
 run_trivy() {
-  local name="$1" docker_args=() trivy_args=() gate_args=()
+  local name="$1" docker_args=() trivy_args=() report_args=() gate_args=()
   shift
   while [[ "$1" != "--" ]]; do docker_args+=("$1"); shift; done
   shift
   while [[ "$1" != "--" ]]; do trivy_args+=("$1"); shift; done
   shift
+  while [[ "$1" != "--" ]]; do report_args+=("$1"); shift; done
+  shift
   gate_args=("$@")
 
   local image
-  image="$(image_for trivy)"
+  image="$(image_for trivy)" || return 1
   rm -f "$REPORTS/$name.sarif"
   if ! "${TRIVY_RUN[@]}" "${docker_args[@]}" "$image" "${trivy_args[@]}" \
-    --cache-dir /cache --quiet --format sarif --output "/reports/$name.sarif" ||
+    --cache-dir /cache --quiet --format sarif --output "/reports/$name.sarif" "${report_args[@]}" ||
     ! "${TRIVY_RUN[@]}" "${docker_args[@]}" "$image" "${trivy_args[@]}" \
       --cache-dir /cache --quiet --format json --output /dev/null \
       --severity HIGH,CRITICAL --exit-code 1 "${gate_args[@]}"; then
@@ -90,24 +93,27 @@ check_code() {
 }
 
 check_deps() {
+  # Dev dependencies never reach the image: report their findings, block only on production ones.
   run_trivy trivy-deps -- fs --scanners vuln --ignorefile .trivyignore.yaml package-lock.json \
-    -- --ignore-unfixed --skip-db-update
+    -- --include-dev-deps -- --ignore-unfixed --skip-db-update
 }
 
 check_iac() {
-  run_trivy trivy-iac -- config --ignorefile .trivyignore.yaml infra/ -- --skip-check-update
+  run_trivy trivy-iac -- config --ignorefile .trivyignore.yaml infra/ -- -- --skip-check-update
 }
 
 check_image() {
   local sock_gid
   sock_gid="$(stat -c %g /var/run/docker.sock)"
   run_trivy trivy-image -v /var/run/docker.sock:/var/run/docker.sock --group-add "$sock_gid" \
-    -- image --scanners vuln --ignorefile .trivyignore.yaml "$1" -- --ignore-unfixed --skip-db-update
+    -- image --scanners vuln --ignorefile .trivyignore.yaml "$1" -- -- --ignore-unfixed --skip-db-update
 }
 
 check_secrets() {
+  local image
+  image="$(image_for gitleaks)" || return 1
   rm -f "$REPORTS/gitleaks.sarif"
-  "${DOCKER_RUN[@]}" "$(image_for gitleaks)" git --no-banner --redact \
+  "${DOCKER_RUN[@]}" "$image" git --no-banner --redact \
     --report-format sarif --report-path /reports/gitleaks.sarif \
     --gitleaks-ignore-path .gitleaksignore /src
 }
@@ -136,7 +142,7 @@ for c in "${checks[@]}"; do
 done
 
 if [[ -f scripts/security/sarif.mjs ]]; then
-  node scripts/security/sarif.mjs summary "$SARIF_DIR"
+  node scripts/security/sarif.mjs summary "$SARIF_DIR" || echo "Could not summarise the reports." >&2
 fi
 
 if [[ ${#blocked[@]} -gt 0 ]]; then
