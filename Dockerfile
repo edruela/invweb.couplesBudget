@@ -19,23 +19,18 @@ COPY . .
 RUN npx prisma generate && \
     DATABASE_URL="postgresql://build:build@localhost:5432/build" npm run build
 
-FROM node:24-bookworm-slim@sha256:f3690d9da7fcdea20facb2f14f08cbd0f6e442164d8b4bae44f11e850597b48f AS runtime
+# Distroless runtime: only Node, glibc, CA certificates and tzdata; no shell, package manager,
+# npm or npx. The runtime only runs the standalone server (migrations run on the deploy runner),
+# so the rest of Debian would only add vulnerabilities. Its entrypoint is `node`, and the
+# nonroot user is uid 65532.
+FROM gcr.io/distroless/nodejs24-debian13:nonroot@sha256:675c532423b908f9e56f9d60a4e62309b63cd2a3175acb90a46b96f7ee68e121 AS runtime
 WORKDIR /app
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=8080 \
     HOSTNAME=0.0.0.0
-# Take the latest Debian security fixes, and drop npm, npx and corepack: the runtime only runs
-# `node server.js` (migrations run on the deploy runner), so they would only add vulnerabilities.
-# ARG, not ENV, so it only applies while building and is not set in the image.
-ARG DEBIAN_FRONTEND=noninteractive
-RUN apt-get update && \
-    apt-get upgrade -y --no-install-recommends && \
-    rm -rf /var/lib/apt/lists/* && \
-    rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
-      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
-COPY --from=build --chown=node:node /app/.next/standalone ./
-COPY --from=build --chown=node:node /app/.next/static ./.next/static
-USER node
+COPY --from=build --chown=nonroot:nonroot /app/.next/standalone ./
+COPY --from=build --chown=nonroot:nonroot /app/.next/static ./.next/static
+USER nonroot
 EXPOSE 8080
-CMD ["node", "server.js"]
+CMD ["server.js"]

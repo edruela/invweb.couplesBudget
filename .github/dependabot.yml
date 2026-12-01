@@ -23,7 +23,7 @@ updates:
     schedule:
       interval: weekly
 
-  # The pinned Node base image of the app (Dockerfile).
+  # The pinned Node base images of the app: node:24-bookworm-slim and distroless (Dockerfile).
   - package-ecosystem: docker
     directory: /
     schedule:
