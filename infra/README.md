@@ -235,8 +235,9 @@ write access see the details. The run logs and job summaries show counts per lev
 the Security tab, never the findings themselves. In the Security tab:
 
 - Project Semgrep rules show as `semgrep.cb-*` (for example `semgrep.cb-open-redirect`).
-- ZAP alerts are about URLs, not files, so they are all anchored at `next.config.ts` (where the
-  security headers are set); the URL is in the alert's message.
+- ZAP alerts are about URLs, not files, so they are all anchored at `next.config.ts` (where most
+  security headers are set; the Content-Security-Policy comes from `src/proxy.ts`); the URL is in
+  the alert's message.
 
 Code scanning is free only for public repositories. Until this one is public, the upload steps
 are allowed to fail; the blocking checks still work.
