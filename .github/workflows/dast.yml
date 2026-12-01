@@ -60,11 +60,14 @@ jobs:
         env:
           TARGET_URL: ${{ steps.target.outputs.url }}
           SCAN: ${{ steps.target.outputs.scan }}
+          ENVIRONMENT: ${{ steps.target.outputs.environment }}
         run: |
-          # A full (active) scan is opt-in and never runs against prod.
+          # A full (active) scan is opt-in and never runs against prod: refused when the
+          # environment is prod or the URL is the prod host (any case, trailing slash ignored).
           case "$SCAN" in
             full)
-              if [ "${TARGET_URL%/}" = "https://couplesbudget.invweb.net" ]; then
+              target=$(printf '%s' "${TARGET_URL%/}" | tr '[:upper:]' '[:lower:]')
+              if [ "$ENVIRONMENT" = "prod" ] || [ "$target" = "https://couplesbudget.invweb.net" ]; then
                 echo "::error::Refusing a full (active) scan of prod."
                 echo "exit-code=3" >> "$GITHUB_OUTPUT"
                 exit 3
