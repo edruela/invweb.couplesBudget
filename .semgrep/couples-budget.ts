@@ -96,8 +96,23 @@ function logging(prfOutput, passphrase, familyKey, token, session, count) {
   console.warn("session", session.sessionToken);
   // ruleid: cb-log-secret
   console.debug({ secret: session.secret });
+  // ruleid: cb-log-secret
+  console.log(`token is ${token}`);
+  // ruleid: cb-log-secret
+  console.log("token " + token);
+  // ruleid: cb-log-secret
+  console.error(JSON.stringify(session.sessionToken));
+  const copied = passphrase;
+  // ruleid: cb-log-secret
+  console.log("copied", copied);
   // ok: cb-log-secret
   console.log(count);
+  // ok: cb-log-secret
+  console.log(`count is ${count}`);
+  // ok: cb-log-secret
+  console.info("Signed in", session.userId);
+  // ok: cb-log-secret
+  console.debug("token length", token.length, "has passphrase", Boolean(passphrase));
   // ok: cb-log-secret
   console.warn("Passkey wrap could not be opened; asking for the passphrase instead");
 }

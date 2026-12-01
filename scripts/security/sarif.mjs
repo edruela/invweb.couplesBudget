@@ -28,8 +28,8 @@ function ruleOf(run, result) {
 }
 
 /**
- * True when a result was suppressed and the suppression stands, for example a `nosemgrep`
- * comment (Semgrep keeps those results with `suppressions: [{ kind: "inSource" }]`). Per SARIF,
+ * True when a result was suppressed and the suppression stands, for example a Semgrep
+ * in-source suppression comment (Semgrep keeps those results with `suppressions: [{ kind: "inSource" }]`). Per SARIF,
  * a suppression without a status is accepted; `underReview` and `rejected` ones don't count.
  * @param {any} result
  */

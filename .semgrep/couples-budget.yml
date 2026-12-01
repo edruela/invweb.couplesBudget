@@ -71,23 +71,32 @@ rules:
     languages: [typescript, javascript]
     severity: ERROR
     message: >-
-      This log line includes $X, which looks like a secret (key material, passphrase, token or
-      password). Logs are kept and read by others: log a description or a count instead.
+      This log line includes a value that looks like a secret (key material, passphrase, token
+      or password), directly, inside a string or through a call such as JSON.stringify(). Logs
+      are kept and read by others: log a description or a count instead.
     metadata:
       category: security
       cwe: "CWE-532: Insertion of Sensitive Information into Log File"
-    patterns:
-      - pattern-either:
-          - pattern: console.$LOG(..., $X, ...)
-          - pattern: "console.$LOG(..., {..., $X: $V, ...}, ...)"
-          - pattern: "console.$LOG(..., {..., $K: $X, ...}, ...)"
-      - metavariable-regex:
-          metavariable: $LOG
-          regex: ^(log|info|warn|error|debug|trace|dir|table)$
-      # Identifiers and property paths only: a string literal that mentions a passphrase is fine.
-      - metavariable-regex:
-          metavariable: $X
-          regex: (?i)^[\w$.]*(prf|passphrase|password|secret|token|familykey|datakey|privatekey|wrappingkey|wrappedkey|masterkey|apikey|credential|cookie)[\w$]*$
+    mode: taint
+    pattern-sources:
+      # Identifiers and property paths with a secret-like name. String literals never match,
+      # so a message that mentions a passphrase is fine.
+      - patterns:
+          - pattern: $X
+          - metavariable-regex:
+              metavariable: $X
+              regex: (?i)^[\w$.]*(prf|passphrase|password|secret|token|familykey|datakey|privatekey|wrappingkey|wrappedkey|masterkey|apikey|credential|cookie)[\w$]*$
+    pattern-sanitizers:
+      # A length or a yes/no says nothing about the secret itself.
+      - pattern: $S.length
+      - pattern: Boolean(...)
+      - pattern: "!$S"
+    pattern-sinks:
+      - patterns:
+          - pattern: console.$LOG(...)
+          - metavariable-regex:
+              metavariable: $LOG
+              regex: ^(log|info|warn|error|debug|trace|dir|table)$
 
   - id: cb-math-random-server
     languages: [typescript, javascript]

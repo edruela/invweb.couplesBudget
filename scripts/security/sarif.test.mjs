@@ -58,7 +58,7 @@ describe("countByLevel", () => {
     expect(countByLevel(sarif)).toEqual({ error: 1, warning: 0, note: 1 });
   });
 
-  it("skips results suppressed in source (nosemgrep) but counts rejected suppressions", () => {
+  it("skips results suppressed in source but counts rejected suppressions", () => {
     const sarif = {
       runs: [
         {
