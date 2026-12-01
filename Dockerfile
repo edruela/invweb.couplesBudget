@@ -27,6 +27,8 @@ ENV NODE_ENV=production \
     HOSTNAME=0.0.0.0
 # Take the latest Debian security fixes, and drop npm, npx and corepack: the runtime only runs
 # `node server.js` (migrations run on the deploy runner), so they would only add vulnerabilities.
+# ARG, not ENV, so it only applies while building and is not set in the image.
+ARG DEBIAN_FRONTEND=noninteractive
 RUN apt-get update && \
     apt-get upgrade -y --no-install-recommends && \
     rm -rf /var/lib/apt/lists/* && \

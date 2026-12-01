@@ -19,3 +19,4 @@ src/generated
 Dockerfile
 .dockerignore
 .security-reports
+gha-creds-*.json
