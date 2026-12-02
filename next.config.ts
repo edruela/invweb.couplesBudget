@@ -10,6 +10,11 @@ const securityHeaders = [
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "X-Frame-Options", value: "DENY" },
   { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+  // Site isolation (ZAP rule 90004): other sites can't load our responses or keep a handle to
+  // our windows. Cross-Origin-Embedder-Policy is left off: it would block cross-origin
+  // resources and nothing here needs it.
+  { key: "Cross-Origin-Resource-Policy", value: "same-origin" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
 ];
 
 const nextConfig: NextConfig = {

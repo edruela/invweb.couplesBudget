@@ -18,3 +18,8 @@
 10035	FAIL	Strict-Transport-Security Header Not Set: the site is https only and must tell browsers
 40025	IGNORE	Proxy Disclosure: reports the hosting load balancer (Cloud Run's Google Frontend), which the app cannot change or hide (review 2027-06-01)
 10202	IGNORE	Absence of Anti-CSRF Tokens: our forms post to Next.js server actions, which reject requests whose Origin does not match the host; Auth.js forms carry its own CSRF token (review 2027-06-01)
+10049	IGNORE	Non-Storable Content: signed-in and dynamic pages must not be cached, so the app sends no-store on purpose (review 2027-06-01)
+10015	IGNORE	Re-examine Cache-control Directives: informational, and the only page it names is the public CSV template (review 2027-06-01)
+10109	IGNORE	Modern Web Application: informational, says the crawler may miss pages of a JavaScript app (review 2027-06-01)
+10104	IGNORE	User Agent Fuzzer: informational, the same pages are served to every browser (review 2027-06-01)
+90004	IGNORE	Cross-Origin isolation headers: the app sends Cross-Origin-Resource-Policy and Cross-Origin-Opener-Policy; Cross-Origin-Embedder-Policy stays off because it breaks anything cross-origin and nothing here needs it (review 2027-06-01)
