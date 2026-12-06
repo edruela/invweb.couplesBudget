@@ -179,8 +179,9 @@ Later deploys keep the mapping: it follows the service, not a revision.
   reveals nothing readable.
 - `package.json` overrides `effect` under `@prisma/config` to a patched version. Remove that
   override once Prisma ships a release with a fixed `effect`.
-- The app sends HSTS, `nosniff`, `X-Frame-Options: DENY` and a strict referrer policy
-  (`next.config.ts`).
+- The app sends HSTS, `nosniff`, `X-Frame-Options: DENY`, a strict referrer policy and
+  `Cross-Origin-Resource-Policy` and `Cross-Origin-Opener-Policy` set to `same-origin`
+  (`next.config.ts`). `Cross-Origin-Embedder-Policy` is not sent.
 - Every page also sends a Content-Security-Policy (`src/proxy.ts`,
   `src/lib/content-security-policy.ts`): scripts run only with a fresh per-request nonce plus
   `'strict-dynamic'`, never `'unsafe-inline'`, and framing, plugins, `<base>` and form targets
@@ -275,7 +276,8 @@ An exception is a reviewed change like any other. One place per tool:
   than three columns. `IGNORE` is for findings the app can't fix or that don't apply: they stop
   reaching code scanning (the SARIF conversion leaves them out), while `WARN` findings still
   show there. Accepted so far: 40025 Proxy Disclosure (Cloud Run's load balancer), 10202 Absence
-  of Anti-CSRF Tokens (server actions check the request's Origin) and 40026 DOM XSS (see above).
+  of Anti-CSRF Tokens (server actions check the request's Origin) 40026 DOM XSS (see above), and the informational 10049, 10015, 10109, 10104 and 90004 (the
+  last one only for the Cross-Origin-Embedder-Policy header we leave off).
 
 No Trivy exceptions are open. nodemailer is on 10.x, ahead of next-auth 5.0.0-beta.32's declared
 peer range (^7 || ^8): the app only calls `createTransport(url).sendMail` (`src/server/mailer.ts`)

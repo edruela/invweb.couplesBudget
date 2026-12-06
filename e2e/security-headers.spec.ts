@@ -52,6 +52,16 @@ test("the landing page sends a strict CSP and runs without violations", async ({
   expect(violations).toEqual([]);
 });
 
+test("pages and static files are isolated from other sites", async ({ page, request }) => {
+  const response = await page.goto("/");
+  const headers = response!.headers();
+  expect(headers["cross-origin-resource-policy"]).toBe("same-origin");
+  expect(headers["cross-origin-opener-policy"]).toBe("same-origin");
+  const stylesheet = await page.locator('link[rel="stylesheet"]').first().getAttribute("href");
+  const asset = await request.get(stylesheet!);
+  expect(asset.headers()["cross-origin-resource-policy"]).toBe("same-origin");
+});
+
 test("each request gets a fresh nonce", async ({ request }) => {
   const nonceOf = async () => {
     const response = await request.get("/signin");

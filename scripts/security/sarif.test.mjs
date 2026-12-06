@@ -209,7 +209,8 @@ describe("ignoredZapRules", () => {
       "utf8",
     );
     const ignored = ignoredZapRules(tsv);
-    for (const id of ["40025", "10202", "40026"]) expect(ignored.has(id)).toBe(true);
+    for (const id of ["40025", "10202", "40026", "10049", "10015", "10109", "10104", "90004"])
+      expect(ignored.has(id)).toBe(true);
   });
 });
 
